@@ -1,0 +1,32 @@
+{
+  "name": "chatcartpro-avatar-agent",
+  "version": "1.0.0",
+  "description": "ChatCartPro multilingual avatar AI shopping agent",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "e2e": "node test/e2e.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/daviddigil/Avatar-AI-Agent.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/daviddigil/Avatar-AI-Agent/issues"
+  },
+  "homepage": "https://github.com/daviddigil/Avatar-AI-Agent#readme",
+  "dependencies": {
+    "express": "^4.22.3"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  }
+}

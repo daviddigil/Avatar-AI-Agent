@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChatCartPro — Avatar Studio</title><link rel="stylesheet" href="/style.css"></head><body>
+<header><b>🛒 ChatCartPro</b> Avatar Studio<a href="/">← Live agent</a></header>
+<div class="wrap">
+  <div class="card"><div id="avatar"></div><p class="status">Live preview</p>
+    <button type="button" class="ghost" id="testVoice">▶ Test voice</button></div>
+  <div class="card">
+    <h3>1. Create your avatar</h3>
+    <label>Admin token (if ADMIN_TOKEN is set) <input id="token" type="password"></label>
+    <label>Edit existing <select id="existing"><option value="">+ New avatar</option></select></label>
+    <label>Name <input id="name" value="Ava"></label>
+    <label>Persona <input id="persona" value="friendly shopping assistant"></label>
+    <div class="row"><label>Skin <input type="color" id="skin" value="#f1c27d"></label><label>Hair <input type="color" id="hair" value="#3b2a20"></label>
+      <label>Outfit <input type="color" id="shirt" value="#6c5ce7"></label><label>Background <input type="color" id="bg" value="#eef0ff"></label></div>
+    <label>Or upload a photo (used as the self-hosted avatar) <input type="file" id="photo" accept="image/*"></label>
+    <label>Voice <select id="voice"><option value="female">Female</option><option value="male">Male</option></select></label>
+    <label>Default language <select id="language"><option value="auto">Auto-detect (reply in customer's language)</option></select></label>
+    <label>Engine <select id="provider"><option value="heygen">HeyGen streaming avatar</option><option value="selfhosted">Self-hosted</option><option value="google">Google Gemini Live</option><option value="openai">OpenAI Realtime</option></select></label>
+    <label>HeyGen avatar ID (from HeyGen dashboard, e.g. "Wayne_20240711") <input id="heygenAvatarId"></label>
+    <label>Store instructions (policies, shipping, tone) <textarea id="instructions" rows="3" placeholder="Free shipping over $50. 30-day returns."></textarea></label>
+    <div class="row"><button id="save">Save avatar</button><button class="ghost" id="del">Delete</button></div>
+    <p class="status" id="saveMsg"></p>
+
+    <h3>2. Connect your store</h3>
+    <label>Platform <select id="stype"></select></label>
+    <div id="sfields"></div>
+    <div class="row"><button id="connect">Test & connect</button></div><p class="status" id="storeMsg"></p>
+
+    <h3>3. Embed on your website</h3>
+    <textarea id="embed" rows="2" readonly style="width:100%"></textarea>
+  </div>
+</div>
+<script type="module">
+import { renderAvatar, speak } from '/avatar.js';
+const $ = s => document.querySelector(s);
+const FIELDS = { mock: [], shopify: [['domain', 'mystore.myshopify.com'], ['accessToken', 'Admin API access token (shpat_…)']],
+  woocommerce: [['url', 'https://mystore.com'], ['consumerKey', 'ck_…'], ['consumerSecret', 'cs_…']],
+  custom: [['baseUrl', 'https://api.mystore.com/agent'], ['apiKey', 'optional bearer token']] };
+let photo = '', av, avatars = [];
+const hdrs = () => ({ 'Content-Type': 'application/json', ...($('#token').value ? { Authorization: 'Bearer ' + $('#token').value } : {}) });
+const current = () => ({ id: $('#existing').value || undefined, name: $('#name').value, persona: $('#persona').value, voice: $('#voice').value, language: $('#language').value,
+  provider: $('#provider').value, heygenAvatarId: $('#heygenAvatarId').value, instructions: $('#instructions').value, photo,
+  look: { skin: $('#skin').value, hair: $('#hair').value, shirt: $('#shirt').value, bg: $('#bg').value } });
+const preview = () => { av = renderAvatar($('#avatar'), current()); $('#embed').value = `<script src="${location.origin}/widget.js" data-avatar="${$('#existing').value || 'default'}"><\/script>`; };
+document.querySelectorAll('input,select,textarea').forEach(i => i.addEventListener('input', preview));
+$('#photo').onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { photo = r.result; preview(); }; r.readAsDataURL(f); };
+$('#testVoice').onclick = () => speak(`Hi, I'm ${$('#name').value}. How can I help you shop today?`, 'en', $('#voice').value, av);
+async function load() {
+  const cfg = await fetch('/api/config').then(r => r.json());
+  for (const [k, v] of Object.entries(cfg.languages)) $('#language').add(new Option(v, k));
+  cfg.storeTypes.forEach(t => $('#stype').add(new Option(t === 'mock' ? 'Demo store' : t, t))); $('#stype').value = cfg.store; renderFields();
+  avatars = await fetch('/api/avatars').then(r => r.json());
+  avatars.forEach(a => $('#existing').add(new Option(a.name, a.id))); preview();
+}
+$('#existing').onchange = () => { const a = avatars.find(x => x.id === $('#existing').value); if (!a) return preview();
+  for (const k of ['name', 'persona', 'voice', 'language', 'provider', 'heygenAvatarId', 'instructions']) $('#' + k).value = a[k] || '';
+  for (const k of ['skin', 'hair', 'shirt', 'bg']) if (a.look?.[k]) $('#' + k).value = a.look[k]; photo = a.photo || ''; preview(); };
+$('#save').onclick = async () => { const r = await fetch('/api/avatars', { method: 'POST', headers: hdrs(), body: JSON.stringify(current()) });
+  const a = await r.json(); if (!r.ok) return $('#saveMsg').textContent = a.error;
+  if (![...$('#existing').options].some(o => o.value === a.id)) $('#existing').add(new Option(a.name, a.id));
+  avatars = avatars.filter(x => x.id !== a.id).concat(a); $('#existing').value = a.id; preview();
+  $('#saveMsg').innerHTML = `<span class="ok">Saved ✓</span> <a href="/?avatar=${a.id}">Open live agent</a>`; };
+$('#del').onclick = async () => { if (!$('#existing').value) return; await fetch('/api/avatars/' + $('#existing').value, { method: 'DELETE', headers: hdrs() }); location.reload(); };
+function renderFields() { $('#sfields').innerHTML = FIELDS[$('#stype').value].map(([k, ph]) => `<label>${k}<input data-k="${k}" placeholder="${ph}"></label>`).join(''); }
+$('#stype').onchange = renderFields;
+$('#connect').onclick = async () => { const body = { type: $('#stype').value }; document.querySelectorAll('#sfields input').forEach(i => body[i.dataset.k] = i.value.trim());
+  $('#storeMsg').textContent = 'Testing…'; const r = await fetch('/api/store', { method: 'POST', headers: hdrs(), body: JSON.stringify(body) }); const d = await r.json();
+  $('#storeMsg').innerHTML = r.ok ? `<span class="ok">Connected to ${d.type} ✓ (${d.productCount} products visible)</span>` : `<span class="bad">${d.error}</span>`; };
+load();
+</script></body></html>

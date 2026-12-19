@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: chatcartpro-avatar-agent
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: HEYGEN_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SELF_HOSTED_LLM_URL
+        sync: false
+    disk:
+      name: data
+      mountPath: /app/data
+      sizeGB: 1

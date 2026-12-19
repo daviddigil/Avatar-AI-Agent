@@ -1,0 +1,85 @@
+import express from 'express';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { createStore, STORE_TYPES } from './stores/index.js';
+import { agentTurn } from './agent.js';
+import { createDb } from './db.js';
+import { LANGS } from './i18n.js';
+import { llmConfig } from './llm.js';
+import { heygenToken, openaiRealtimeToken, geminiLiveToken } from './realtime.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+export function createApp({ env = process.env, dbFile = env.DB_FILE ?? path.join(__dirname, '../data/db.json') } = {}) {
+  const app = express();
+  const db = createDb(dbFile);
+  let store = createStore(db.getStoreConfig());
+  const sessions = new Map();
+
+  app.use(express.json({ limit: '2mb' }));
+  app.use((req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization'); req.method === 'OPTIONS' ? res.sendStatus(204) : next(); });
+  app.use(express.static(path.join(__dirname, '../public')));
+
+  const requireAdmin = (req, res, next) => {
+    if (!env.ADMIN_TOKEN || req.get('Authorization') === `Bearer ${env.ADMIN_TOKEN}`) return next();
+    res.status(401).json({ error: 'admin token required' });
+  };
+
+  app.get('/api/health', (_, res) => res.json({ ok: true, store: store.type }));
+  app.get('/api/config', (_, res) => res.json({
+    languages: LANGS, storeTypes: STORE_TYPES, store: store.type,
+    providers: {
+      heygen: { avatar: !!env.HEYGEN_API_KEY, brain: !!llmConfig('heygen', env) },
+      openai: { ready: !!llmConfig('openai', env) },
+      google: { ready: !!llmConfig('google', env) },
+      selfhosted: { ready: !!llmConfig('selfhosted', env) },
+    },
+  }));
+
+  app.get('/api/avatars', (_, res) => res.json(db.listAvatars()));
+  app.post('/api/avatars', requireAdmin, (req, res) => res.json(db.saveAvatar(req.body)));
+  app.delete('/api/avatars/:id', requireAdmin, (req, res) => res.json({ ok: db.deleteAvatar(req.params.id) }));
+
+  app.get('/api/store', requireAdmin, (_, res) => { const { accessToken, consumerSecret, apiKey, ...safe } = db.getStoreConfig(); res.json(safe); });
+  app.post('/api/store', requireAdmin, async (req, res) => {
+    const cfg = req.body || {};
+    if (!STORE_TYPES.includes(cfg.type)) return res.status(400).json({ error: 'invalid store type' });
+    try {
+      const candidate = createStore(cfg);
+      const sample = await candidate.searchProducts('');
+      store = candidate; db.setStoreConfig(cfg);
+      res.json({ ok: true, type: cfg.type, productCount: sample?.length ?? 0 });
+    } catch (e) { res.status(400).json({ error: `Connection test failed: ${e.message}` }); }
+  });
+
+  app.get('/api/products', async (req, res) => {
+    try { res.json(await store.searchProducts(req.query.q || '')); } catch (e) { res.status(502).json({ error: e.message }); }
+  });
+
+  app.post('/api/chat', async (req, res) => {
+    const { message, sessionId = crypto.randomUUID(), avatarId, language, customer } = req.body || {};
+    if (!message || typeof message !== 'string') return res.status(400).json({ error: 'message required' });
+    const avatar = db.getAvatar(avatarId);
+    const session = sessions.get(sessionId) || { history: [], customer: {} };
+    if (customer) session.customer = { ...session.customer, ...customer };
+    sessions.set(sessionId, session);
+    if (sessions.size > 5000) sessions.delete(sessions.keys().next().value);
+    try {
+      const out = await agentTurn({ text: message.slice(0, 2000), session, store, avatar, provider: req.body.provider || avatar.provider, env, langOverride: language || avatar.language });
+      res.json({ sessionId, ...out });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  // Realtime session tokens (browser connects directly to vendor with a short-lived token)
+  app.post('/api/realtime/heygen', async (_, res) => res.json(await heygenToken(env)));
+  app.post('/api/realtime/openai', async (req, res) => res.json(await openaiRealtimeToken(env, req.body)));
+  app.post('/api/realtime/google', async (_, res) => res.json(await geminiLiveToken(env)));
+
+  return app;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const port = process.env.PORT || 3000;
+  createApp().listen(port, () => console.log(`ChatCartPro Avatar Agent on http://localhost:${port}`));
+}
