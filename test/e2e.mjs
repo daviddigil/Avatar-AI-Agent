@@ -5,7 +5,7 @@ import { createApp } from '../src/server.js';
 
 const srv = await new Promise(r => { const s = createApp({ env: {}, dbFile: null }).listen(0, () => r(s)); });
 const base = `http://localhost:${srv.address().port}`;
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
 const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
 const errors = []; page.on('pageerror', e => errors.push(e.message));
 const step = async (name, fn) => { await fn(); console.log('✓', name); };
@@ -47,11 +47,26 @@ try {
     await page.fill('#q', 'bag'); await page.click('#send');
     await page.waitForFunction(() => [...document.querySelectorAll('.bot')].at(-1).textContent.includes('मुझे ये मिला'));
   });
-  await step('embed widget opens agent on a 3rd-party page', async () => {
-    await page.setContent(`<html><body><h1>My shop</h1><script src="${base}/widget.js" data-avatar="default"></script></body></html>`);
-    await page.click('button[aria-label^="Chat"]');
-    const f = page.frameLocator('iframe');
-    await f.locator('#avatar svg').waitFor();
+  await step('call widget: bubble -> panel -> joining -> live call -> typed Q -> hang up', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1000, height: 800 }, permissions: ['microphone'] });
+    const w = await ctx.newPage(); w.on('pageerror', e => errors.push(e.message));
+    await w.setContent(`<html><body style="background:#eee"><h1>My shop</h1><script src="${base}/widget.js" data-avatar="default"></script></body></html>`);
+    await w.waitForSelector('.bub');
+    await w.click('.bub');
+    await w.waitForSelector('.talk');
+    await w.screenshot({ path: 'docs/widget-1-panel.png' });
+    await w.click('.talk');
+    await w.waitForSelector('.join h3');
+    await w.screenshot({ path: 'docs/widget-2-joining.png' });
+    await w.waitForSelector('.call', { state: 'visible', timeout: 10000 });
+    await w.locator('.cap', { hasText: 'Hi!' }).waitFor();
+    await w.click('.more'); await w.fill('.typed', '¿Tienen zapatos?'); await w.press('.typed', 'Enter');
+    await w.locator('.cap', { hasText: 'encontré' }).waitFor();
+    await w.click('.mute'); await w.click('.mute');
+    await w.screenshot({ path: 'docs/widget-3-call.png' });
+    await w.click('.end');
+    await w.waitForSelector('.talk', { state: 'visible' });
+    await ctx.close();
   });
   assert.deepEqual(errors, []);
   console.log('\nE2E PASSED');

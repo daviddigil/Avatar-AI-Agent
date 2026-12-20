@@ -23,6 +23,9 @@ With **no keys at all** it still works: a built-in rule-based brain handles sear
 
 The agent never collects card numbers. Payment always goes through the store's own checkout.
 
+## Video-call widget
+One script tag adds a floating avatar bubble. Visitors open a panel ("Have Questions? → Talk to Ava"), watch a "joining…" screen, then enter a video-call view with live captions, a self tile, mute, hang-up, fullscreen and a menu for language and typed input. Camera stays off, and voice input uses the browser's speech recognition (Chrome or Edge). Logo, headline and blurb are set per avatar in the studio.
+
 ## Avatar studio (`/admin.html`)
 Create avatars with a name, persona, colours **or an uploaded photo**, voice, default language (or auto-detect), engine, HeyGen avatar ID and store instructions (shipping, returns, tone). Connect your store with a live connection test. Copy the one-line embed snippet:
 ```html

@@ -14,7 +14,8 @@ export function createDb(file) {
     saveAvatar(a) {
       const clean = { id: a.id || crypto.randomUUID().slice(0, 8), name: String(a.name || 'Avatar').slice(0, 40), look: a.look || {}, voice: a.voice || 'female',
         language: a.language || 'auto', persona: String(a.persona || 'shopping assistant').slice(0, 80), provider: a.provider || 'selfhosted',
-        heygenAvatarId: a.heygenAvatarId || '', photo: a.photo || '', instructions: String(a.instructions || '').slice(0, 2000) };
+        heygenAvatarId: a.heygenAvatarId || '', photo: a.photo || '', instructions: String(a.instructions || '').slice(0, 2000),
+        logo: String(a.logo || '').slice(0, 500), headline: String(a.headline || '').slice(0, 80), blurb: String(a.blurb || '').slice(0, 160), accent: a.accent || '' };
       const i = data.avatars.findIndex(x => x.id === clean.id);
       i >= 0 ? (data.avatars[i] = clean) : data.avatars.push(clean);
       save(); return clean;

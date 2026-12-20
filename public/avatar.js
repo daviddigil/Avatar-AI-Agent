@@ -28,13 +28,13 @@ export function renderAvatar(el, a) {
 const VOICE_LANG = { en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', pt: 'pt-BR', hi: 'hi-IN', ar: 'ar-SA', zh: 'zh-CN', ja: 'ja-JP', ko: 'ko-KR', ru: 'ru-RU', ta: 'ta-IN', ml: 'ml-IN' };
 export const speechLang = l => VOICE_LANG[l] || 'en-US';
 
-export function speak(text, lang, gender, av) {
-  if (!('speechSynthesis' in window)) return;
+export function speak(text, lang, gender, av, onEnd) {
+  if (!('speechSynthesis' in window)) { onEnd && onEnd(); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text.replace(/https?:\S+/g, '').replace(/[•\n]/g, ' '));
   u.lang = speechLang(lang);
   const voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith(u.lang.slice(0, 2)));
   u.voice = voices.find(v => new RegExp(gender === 'male' ? 'male|david|daniel|guy' : 'female|samantha|zira|google', 'i').test(v.name)) || voices[0] || null;
-  u.onstart = () => av.speaking(true); u.onend = u.onerror = () => av.speaking(false);
+  u.onstart = () => av.speaking(true); u.onend = u.onerror = () => { av.speaking(false); onEnd && onEnd(); };
   speechSynthesis.speak(u);
 }

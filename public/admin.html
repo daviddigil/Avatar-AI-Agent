@@ -17,6 +17,9 @@
     <label>Default language <select id="language"><option value="auto">Auto-detect (reply in customer's language)</option></select></label>
     <label>Engine <select id="provider"><option value="heygen">HeyGen streaming avatar</option><option value="selfhosted">Self-hosted</option><option value="google">Google Gemini Live</option><option value="openai">OpenAI Realtime</option></select></label>
     <label>HeyGen avatar ID (from HeyGen dashboard, e.g. "Wayne_20240711") <input id="heygenAvatarId"></label>
+    <label>Brand logo URL (shown in the call widget) <input id="logo" placeholder="https://…/logo.png"></label>
+    <label>Widget headline <input id="headline" placeholder="Have Questions?"></label>
+    <label>Joining-screen blurb <input id="blurb" placeholder="I can help you find the perfect outfit."></label>
     <label>Store instructions (policies, shipping, tone) <textarea id="instructions" rows="3" placeholder="Free shipping over $50. 30-day returns."></textarea></label>
     <div class="row"><button id="save">Save avatar</button><button class="ghost" id="del">Delete</button></div>
     <p class="status" id="saveMsg"></p>
@@ -39,7 +42,7 @@ const FIELDS = { mock: [], shopify: [['domain', 'mystore.myshopify.com'], ['acce
 let photo = '', av, avatars = [];
 const hdrs = () => ({ 'Content-Type': 'application/json', ...($('#token').value ? { Authorization: 'Bearer ' + $('#token').value } : {}) });
 const current = () => ({ id: $('#existing').value || undefined, name: $('#name').value, persona: $('#persona').value, voice: $('#voice').value, language: $('#language').value,
-  provider: $('#provider').value, heygenAvatarId: $('#heygenAvatarId').value, instructions: $('#instructions').value, photo,
+  provider: $('#provider').value, heygenAvatarId: $('#heygenAvatarId').value, instructions: $('#instructions').value, logo: $('#logo').value, headline: $('#headline').value, blurb: $('#blurb').value, photo,
   look: { skin: $('#skin').value, hair: $('#hair').value, shirt: $('#shirt').value, bg: $('#bg').value } });
 const preview = () => { av = renderAvatar($('#avatar'), current()); $('#embed').value = `<script src="${location.origin}/widget.js" data-avatar="${$('#existing').value || 'default'}"><\/script>`; };
 document.querySelectorAll('input,select,textarea').forEach(i => i.addEventListener('input', preview));
@@ -53,7 +56,7 @@ async function load() {
   avatars.forEach(a => $('#existing').add(new Option(a.name, a.id))); preview();
 }
 $('#existing').onchange = () => { const a = avatars.find(x => x.id === $('#existing').value); if (!a) return preview();
-  for (const k of ['name', 'persona', 'voice', 'language', 'provider', 'heygenAvatarId', 'instructions']) $('#' + k).value = a[k] || '';
+  for (const k of ['name', 'persona', 'voice', 'language', 'provider', 'heygenAvatarId', 'instructions', 'logo', 'headline', 'blurb']) $('#' + k).value = a[k] || '';
   for (const k of ['skin', 'hair', 'shirt', 'bg']) if (a.look?.[k]) $('#' + k).value = a.look[k]; photo = a.photo || ''; preview(); };
 $('#save').onclick = async () => { const r = await fetch('/api/avatars', { method: 'POST', headers: hdrs(), body: JSON.stringify(current()) });
   const a = await r.json(); if (!r.ok) return $('#saveMsg').textContent = a.error;
