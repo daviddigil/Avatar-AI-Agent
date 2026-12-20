@@ -63,7 +63,10 @@ export async function speechAudio(env, text, voice, connect = (url, options) => 
         } else if (event.type === 'response.done') {
           if (event.response?.status !== 'completed' || !bytes) return finish(new Error('OpenAI voice did not complete'));
           finish(null, Buffer.concat(chunks));
-        } else if (event.type === 'error') finish(new Error('OpenAI Realtime voice request failed'));
+        } else if (event.type === 'error') {
+          const code = event.error?.code || event.error?.type;
+          finish(new Error(`OpenAI Realtime voice request failed${typeof code === 'string' && /^[a-z0-9_]+$/i.test(code) ? ` (${code})` : ''}`));
+        }
       } catch { finish(new Error('Invalid OpenAI voice response')); }
     });
     socket.on('error', () => finish(new Error('OpenAI voice connection failed')));

@@ -11,7 +11,7 @@ const [command, portrait, resolution = '720'] = process.argv.slice(2);
 async function provider(endpoint, options = {}) {
   const response = await fetch(base + endpoint, { ...options, headers: { 'X-API-KEY': key, ...options.headers }, signal: AbortSignal.timeout(60_000) });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok || (payload.code !== undefined && payload.code !== 100)) {
+  if (!response.ok || (payload.code !== undefined && ![100, 1000].includes(payload.code))) {
     const message = typeof payload.message === 'string' ? payload.message : '';
     const error = new Error(`LiveAvatar ${response.status}${message ? `: ${message.slice(0, 300)}` : ''}`);
     error.status = response.status;
