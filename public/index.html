@@ -3,16 +3,16 @@
 <title>ChatCartPro Avatar Agent — a video-call sales assistant for your online store</title>
 <meta name="description" content="An AI avatar that talks to your shoppers in their language, checks live stock and helps them place orders. Works with Shopify, WooCommerce and any store.">
 <style>
-:root{--ink:#14122b;--muted:#5d5a78;--brand:#6c5ce7;--brand2:#9b8cff;--bg:#f7f6ff;--card:#fff;--line:#e7e5f7}
+:root{--ink:#0b0f0d;--muted:#4c6350;--brand:#86a900;--brand2:#ccff00;--bg:#f3f6ea;--card:#fff;--line:#dde5d7}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
 body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:#fff;line-height:1.55}
 a{color:inherit;text-decoration:none}.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
 nav{position:sticky;top:0;z-index:20;background:#ffffffe6;backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 nav .wrap{display:flex;align-items:center;gap:28px;height:64px}nav b{font-size:19px}nav .links{display:flex;gap:22px;margin-left:auto;font-size:15px;color:var(--muted)}
-.btn{display:inline-flex;align-items:center;gap:8px;background:var(--brand);color:#fff;padding:12px 22px;border-radius:12px;font-weight:600;border:0;cursor:pointer;font-size:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;background:#ccff00;color:#101600;padding:12px 22px;border-radius:12px;font-weight:600;border:0;cursor:pointer;font-size:16px}
 .btn.ghost{background:#fff;color:var(--brand);border:1.5px solid var(--brand)}.btn.sm{padding:9px 16px;font-size:14px}
 @media(max-width:760px){nav .links a:not(.btn){display:none}}
-.hero{background:radial-gradient(1200px 500px at 70% -10%,#e5e0ff,transparent),var(--bg);padding:72px 0 56px}
+.hero{background:radial-gradient(1200px 500px at 70% -10%,#ddecba,transparent),var(--bg);padding:72px 0 56px}
 .hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}@media(max-width:860px){.hero .wrap{grid-template-columns:1fr}}
 .pill{display:inline-block;background:#ece9ff;color:#4b3fc9;padding:6px 14px;border-radius:99px;font-size:13px;font-weight:600}
 h1{font-size:clamp(34px,5vw,56px);line-height:1.08;margin:16px 0;letter-spacing:-.02em}h1 em{font-style:normal;color:var(--brand)}
@@ -40,17 +40,17 @@ details{background:#fff;border:1px solid var(--line);border-radius:12px;padding:
 .final{background:var(--ink);color:#fff;border-radius:24px;padding:48px 28px;text-align:center}.final p{color:#c9c4ff}
 footer{padding:36px 0;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}footer .wrap{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between}
 </style></head><body>
-<nav><div class="wrap"><b>🛒 ChatCartPro</b><div class="links"><a href="#how">How it works</a><a href="#industries">Industries</a><a href="#features">Features</a><a href="#faq">FAQ</a><a class="btn sm" href="/admin.html">Set up your avatar</a></div></div></nav>
+<nav><div class="wrap"><b style="display:flex;align-items:center;gap:8px"><img src="/assets/logo.png" alt="ChatCartPro" width="36" height="36"> ChatCartPro</b><div class="links"><a href="#how">How it works</a><a href="#industries">Industries</a><a href="#features">Features</a><a href="#faq">FAQ</a><a class="btn sm" href="/dashboard.html">Set up your avatar</a></div></div></nav>
 
 <header class="hero"><div class="wrap">
   <div>
     <span class="pill">AI avatar for online stores</span>
     <h1>Turn store visitors into customers with a <em>face-to-face</em> AI shopping assistant</h1>
     <p class="lead">Your avatar greets shoppers on a video call, answers in their language, checks live stock and helps them place the order. No scripts and no waiting for a human.</p>
-    <div class="cta"><button class="btn" id="tryBtn">📹 Talk to Ava now</button><a class="btn ghost" href="#industries">See it in your industry</a></div>
+    <div class="cta"><button class="btn" id="tryBtn">📹 Talk to Ava now</button><a class="btn ghost" href="/call.html?agent=demo">Try the new AI agent</a></div>
     <p class="note">The demo runs on a sample store. Connect yours in a few minutes.</p>
   </div>
-  <div class="mock" aria-hidden="true"><div class="scr"><div class="face"><svg viewBox="0 0 200 220" width="240"><path d="M30 220c5-45 35-60 70-60s65 15 70 60z" fill="#6c5ce7"/><rect x="85" y="130" width="30" height="35" fill="#f1c27d"/><ellipse cx="100" cy="95" rx="48" ry="56" fill="#f1c27d"/><path d="M52 90c0-40 20-58 48-58s48 18 48 58c-8-22-25-30-48-30s-40 8-48 30z" fill="#3b2a20"/><ellipse cx="82" cy="98" rx="5" ry="6" fill="#222"/><ellipse cx="118" cy="98" rx="5" ry="6" fill="#222"/><ellipse cx="100" cy="128" rx="12" ry="5" fill="#a33"/></svg></div>
+  <div class="mock" aria-hidden="true"><div class="scr"><div class="face" style="background:url(/assets/avatar-hero.jpg) 73% center/cover"></div>
     <div class="cap">Yes, the white sneakers are in stock. Want me to order your size?</div></div><div class="bar"><i></i><i class="r"></i><i></i></div></div>
 </div></header>
 
@@ -72,7 +72,7 @@ footer{padding:36px 0;color:var(--muted);font-size:14px;border-top:1px solid var
     <div class="card"><div class="ico">📦</div><h3>Live stock and prices</h3><p>Answers come from your store, not from guesses. It won't sell what you don't have.</p></div>
     <div class="card"><div class="ico">🧾</div><h3>Places the order</h3><p>Confirms items and totals first, then creates the order and hands over a secure payment link.</p></div>
     <div class="card"><div class="ico">🧑‍🎨</div><h3>Your avatar, your brand</h3><p>Build an avatar from colours or a photo, add your logo, headline and store policies.</p></div>
-    <div class="card"><div class="ico">⚙️</div><h3>Pick your engine</h3><p>HeyGen video avatar, a self-hosted model on your own servers, or Google Gemini / OpenAI.</p></div>
+    <div class="card"><div class="ico">⚙️</div><h3>Pick your engine</h3><p>LiveAvatar video with a shared conversation engine. Self-hosted video is planned for a later release.</p></div>
     <div class="card"><div class="ico">🔌</div><h3>One line to install</h3><p>Paste a single script tag on any website. Shopify, WooCommerce and custom stores are supported.</p></div>
   </div>
   <h3 style="margin-top:44px">Connects to</h3><div class="plat"><span>Shopify</span><span>WooCommerce</span><span>Any store via simple REST API</span></div>
@@ -81,15 +81,15 @@ footer{padding:36px 0;color:var(--muted);font-size:14px;border-top:1px solid var
 <section class="alt" id="faq"><div class="wrap" style="max-width:780px"><h2>Questions</h2>
   <details><summary>Does the avatar take payments?</summary><p>No. It never asks for card details. It creates the order and sends the shopper to your store's secure checkout.</p></details>
   <details><summary>Which languages are supported?</summary><p>With an AI engine connected (Gemini, OpenAI or a self-hosted model) it can reply in any language the model supports. The built-in fallback covers English, Spanish, French, German, Portuguese, Hindi and Arabic.</p></details>
-  <details><summary>Can I use my own face or brand?</summary><p>Yes. Upload a photo or pick colours in the avatar studio, add your logo and write your own store policies. For a lifelike video avatar, connect HeyGen.</p></details>
+  <details><summary>Can I use my own face or brand?</summary><p>Yes. Upload a photo or pick colours in the avatar studio, add your logo and write your own store policies. For a lifelike video avatar, configure LiveAvatar in the application.</p></details>
   <details><summary>Can I host it myself?</summary><p>Yes. It is a Node.js app with a Dockerfile, and the self-hosted engine works with Ollama, vLLM or LM Studio so shopper data stays on your servers.</p></details>
   <details><summary>Does it work on mobile?</summary><p>Yes. The call panel goes full-screen on phones. Voice input works in Chrome and Edge, and shoppers can always type instead.</p></details>
 </div></section>
 
 <section><div class="wrap"><div class="final"><h2>Let shoppers talk to your store</h2><p>Try the demo, then connect your own products.</p>
-  <div class="cta" style="justify-content:center"><button class="btn" id="tryBtn2">📹 Talk to Ava</button><a class="btn ghost" href="/admin.html">Set up your avatar</a></div></div></div></section>
+  <div class="cta" style="justify-content:center"><button class="btn" id="tryBtn2">📹 Talk to Ava</button><a class="btn ghost" href="/dashboard.html">Set up your avatar</a></div></div></div></section>
 
-<footer><div class="wrap"><span>© ChatCartPro</span><span><a href="/agent.html">Full chat demo</a> · <a href="/admin.html">Avatar studio</a></span></div></footer>
+<footer><div class="wrap"><span>© ChatCartPro</span><span><a href="/agent.html">Full chat demo</a> · <a href="/dashboard.html">Avatar studio</a></span></div></footer>
 
 <script>
 const IND = {

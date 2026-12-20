@@ -9,6 +9,10 @@ services:
         generateValue: true
       - key: HEYGEN_API_KEY
         sync: false
+      - key: LIVEAVATAR_API_KEY
+        sync: false
+      - key: LIVEAVATAR_SANDBOX
+        value: true
       - key: OPENAI_API_KEY
         sync: false
       - key: GEMINI_API_KEY

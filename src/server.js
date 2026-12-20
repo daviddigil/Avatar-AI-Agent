@@ -8,6 +8,7 @@ import { createDb } from './db.js';
 import { LANGS } from './i18n.js';
 import { llmConfig } from './llm.js';
 import { heygenToken, openaiRealtimeToken, geminiLiveToken } from './realtime.js';
+import { mountWorkspaces } from './workspaces.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -18,8 +19,9 @@ export function createApp({ env = process.env, dbFile = env.DB_FILE ?? path.join
   const sessions = new Map();
 
   app.use(express.json({ limit: '2mb' }));
-  app.use((req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization'); req.method === 'OPTIONS' ? res.sendStatus(204) : next(); });
+  app.use((req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization'); res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS'); req.method === 'OPTIONS' ? res.sendStatus(204) : next(); });
   app.use(express.static(path.join(__dirname, '../public')));
+  mountWorkspaces(app, env, dbFile ? `${dbFile}.workspaces` : null);
 
   const requireAdmin = (req, res, next) => {
     if (!env.ADMIN_TOKEN || req.get('Authorization') === `Bearer ${env.ADMIN_TOKEN}`) return next();
