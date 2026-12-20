@@ -1,4 +1,4 @@
-const PRODUCT_FIELDS = 'id title sku price inventoryQuantity product { title handle onlineStoreUrl }';
+const PRODUCT_FIELDS = 'id title sku price inventoryQuantity product { title handle onlineStoreUrl status }';
 const variantId=id=>String(id).startsWith('gid://shopify/ProductVariant/')?String(id):'gid://shopify/ProductVariant/'+id;
 const orderId=id=>String(id).startsWith('gid://shopify/Order/')?String(id):'gid://shopify/Order/'+id;
 
@@ -25,16 +25,20 @@ export function createShopifyStore(cfg) {
     if(result.errors?.length)throw Error('Shopify API returned an error');
     return result.data;
   }
+  const available=v=>v?.product?.status==='ACTIVE'&&Boolean(v.product.onlineStoreUrl);
   const map=(v,currency)=>({id:v.id.split('/').at(-1),sku:v.sku,title:v.title==='Default Title'?v.product.title:v.product.title+' - '+v.title,price:Number(v.price),currency,stock:v.inventoryQuantity,url:v.product.onlineStoreUrl||'https://'+domain+'/products/'+v.product.handle});
   return {
     type:'shopify',
     async searchProducts(q='') {
-      const data=await call('query($query:String){shop{currencyCode} productVariants(first:30,query:$query){nodes{'+PRODUCT_FIELDS+'}}}',{query:'status:active'+(q?' AND title:"'+String(q).replace(/["\\]/g,'').slice(0,120)+'"':'')});
-      return data.productVariants.nodes.map(v=>map(v,data.shop.currencyCode));
+      const search=String(q).replace(/["\\]/g,'').trim().slice(0,120);
+      const query='status:active'+(search?' AND title:"'+search+'"':'');
+      const data=await call('query($query:String){shop{currencyCode} products(first:20,query:$query){nodes{variants(first:20){nodes{'+PRODUCT_FIELDS+'}}}}}',{query});
+      const variants=data.products.nodes.flatMap(product=>product.variants.nodes).filter(available);
+      return variants.slice(0,30).map(v=>map(v,data.shop.currencyCode));
     },
     async getProduct(id) {
       const data=await call('query($id:ID!){shop{currencyCode} productVariant(id:$id){'+PRODUCT_FIELDS+'}}',{id:variantId(id)});
-      return data.productVariant?map(data.productVariant,data.shop.currencyCode):null;
+      return available(data.productVariant)?map(data.productVariant,data.shop.currencyCode):null;
     },
     async createOrder({items,customer}) {
       const data=await call('mutation($input:DraftOrderInput!){draftOrderCreate(input:$input){draftOrder{id invoiceUrl totalPriceSet{shopMoney{amount currencyCode}}} userErrors{message}}}',{input:{email:customer?.email,lineItems:items.map(i=>({variantId:variantId(i.productId),quantity:Number(i.quantity)})),note:'Created by ChatCartPro Avatar Agent'}});
