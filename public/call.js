@@ -1,7 +1,7 @@
 import { speechLang, speak } from './avatar.js';
 const $ = s => document.querySelector(s), agent = new URLSearchParams(location.search).get('agent') || 'demo';
 const root = `/api/public/${encodeURIComponent(agent)}`;
-let profile, token, room, socket, simli, heartbeat, pending, videoEnabled = false, speaking = false, voice = false, recorder, media, busy = false, speechEpoch = 0, browserMic = false;
+let profile, token, room, socket, simli, heartbeat, sessionTimer, pending, videoEnabled = false, speaking = false, voice = false, recorder, media, busy = false, speechEpoch = 0, browserMic = false;
 if (window.top !== window.self) document.body.classList.add('embedded');
 const status = message => { $('#status').textContent = message; };
 async function request(path, method = 'GET', body) {
@@ -30,6 +30,8 @@ async function startVideo() {
   $('#startVideo').disabled = true; status('Connecting to live video…');
   try {
     const session = await (await request('/video', 'POST', {})).json();
+    clearTimeout(sessionTimer);
+    if(session.sessionSeconds) sessionTimer=setTimeout(()=>{void stopVideo(); status('Video session ended. Start a new session or continue by text.');},session.sessionSeconds*1000);
     if (session.provider === 'simli') {
       const { SimliClient, LogLevel } = await import('/vendor/simli/client.mjs');
       const video = document.createElement('video'), audio = document.createElement('audio');
@@ -72,7 +74,7 @@ async function startVideo() {
   } catch(error) { await stopVideo(); status(error.message || 'Video unavailable'); }
 }
 async function stopVideo() {
-  speechEpoch++; videoEnabled = false; speaking = false; clearInterval(heartbeat); socket?.close(); socket = null;
+  clearTimeout(sessionTimer); speechEpoch++; videoEnabled = false; speaking = false; clearInterval(heartbeat); socket?.close(); socket = null;
   const stopping = token ? fetch(root + '/video', { method: 'DELETE', headers: { Authorization: `Bearer ${token}` }, keepalive: true }).catch(() => {}) : Promise.resolve();
   if (simli) { const current = simli; simli = null; await current.stop().catch(() => {}); }
   if (room) { const current = room; room = null; await current.disconnect(); }

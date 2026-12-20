@@ -7,13 +7,13 @@ export function simliFace(env, portrait) {
   return custom ? { id: custom, preset: false } : env.SIMLI_USE_PRESETS === 'true' ? { id: PRESETS[portrait], preset: true } : null;
 }
 
-export async function createSimli(env, portrait) {
+export async function createSimli(env, portrait, maxSessionLength=300) {
   const face = simliFace(env, portrait);
   if (!face) throw new Error('Simli face is not configured');
   const response = await fetch(BASE + '/compose/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-simli-api-key': env.SIMLI_API_KEY },
-    body: JSON.stringify({ faceId: face.id, maxSessionLength: 300, maxIdleTime: 60, handleSilence: true, audioInputFormat: 'pcm16' }),
+    body: JSON.stringify({ faceId: face.id, maxSessionLength, maxIdleTime: 60, handleSilence: true, audioInputFormat: 'pcm16' }),
     signal: AbortSignal.timeout(15000)
   });
   if (!response.ok) throw new Error('Simli session token failed (' + response.status + ')');

@@ -1,10 +1,9 @@
+import { publicStoreRequest } from './public-request.js';
 // WooCommerce REST API v3 connector. Needs: url + consumer key/secret.
 export function createWooStore({ url, consumerKey, consumerSecret }) {
   const auth = 'Basic ' + Buffer.from(`${consumerKey}:${consumerSecret}`).toString('base64');
   const call = async (path, opts = {}) => {
-    const r = await fetch(`${url.replace(/\/$/, '')}/wp-json/wc/v3${path}`, { ...opts, headers: { Authorization: auth, 'Content-Type': 'application/json' } });
-    if (!r.ok) throw new Error(`WooCommerce ${r.status}: ${(await r.text()).slice(0, 200)}`);
-    return r.json();
+    return publicStoreRequest(url.replace(/\/$/, '') + '/wp-json/wc/v3' + path, { ...opts, headers: { Authorization: auth, 'Content-Type': 'application/json' } });
   };
   const map = p => ({ id: String(p.id), sku: p.sku, title: p.name, price: +p.price, currency: 'store',
     stock: p.manage_stock ? p.stock_quantity : (p.stock_status === 'instock' ? null : 0), url: p.permalink });

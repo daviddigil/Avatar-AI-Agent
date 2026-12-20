@@ -6,13 +6,13 @@ A multilingual sales and customer support agent with a self-service avatar studi
 
 ## Customer application
 
-- `/dashboard.html` — register, configure an avatar, import a website page or text document, connect a Shopify catalog, publish and review leads/conversations.
+- `/dashboard.html` — register, configure an avatar, import a website page or text document, manage multiple avatars and Shopify/WooCommerce stores, subscribe to a plan, publish and review leads/conversations.
 - `/agent.html?agent=demo` (also `/call.html?agent=demo`) — public sample-store conversation with product results, sandbox live video and confirmed demo checkout.
 - `/embed.js` — the dashboard provides an embed snippet for each published agent.
 
 For realistic live video, set `LIVEAVATAR_API_KEY` and `OPENAI_API_KEY` in the server environment. Start with `LIVEAVATAR_SANDBOX=true`. To enable a paid, trained avatar, set `LIVEAVATAR_SANDBOX=false` and `LIVEAVATAR_AVATAR_ID` or the portrait-specific `LIVEAVATAR_AVA_ID`, `LIVEAVATAR_MAYA_ID` and `LIVEAVATAR_ALEX_ID` values. The original marketing portraits require separate LiveAvatar training before their provider IDs can be used. Never enable a production avatar without validating the live session and provider limits.
 
-The video path uses LiveAvatar LITE and WebRTC with OpenAI Realtime 24 kHz PCM speech. The default conversation model is `gpt-6-luna`, speech is `gpt-realtime-2.1-mini`, and microphone transcription uses `gpt-transcribe`. Text chat is available when video or speech is unconfigured. Browser speech recognition is the fallback when the OpenAI microphone pipeline is unavailable. The initial self-service storefront integration is Shopify; the legacy admin APIs also contain WooCommerce and custom store connectors. Human contact requests are recorded in the dashboard for team follow-up. Existing ChatCartPro shared account and knowledge integrations, self-hosted video and continuous full-duplex streaming are future work.
+The video path uses LiveAvatar LITE and WebRTC with OpenAI Realtime 24 kHz PCM speech. The default conversation model is `gpt-6-luna`, speech is `gpt-realtime-2.1-mini`, and microphone transcription uses `gpt-transcribe`. Text chat is available when video or speech is unconfigured. Browser speech recognition is the fallback when the OpenAI microphone pipeline is unavailable. The self-service storefront integrations are Shopify GraphQL and WooCommerce REST. Both support store authorization and manual credentials. Human contact requests are recorded in the dashboard for team follow-up. Existing ChatCartPro shared account and knowledge integrations, self-hosted video and continuous full-duplex streaming are future work.
 
 ### Simli cloud video (optional)
 
@@ -32,7 +32,21 @@ node --env-file=.env scripts/liveavatar-training.mjs status
 
 The training command records submitted avatar IDs in the Git-ignored `data/` folder and avoids submitting an already-recorded avatar again. Training can take about 24 hours. Use the same commands for `maya` and `alex` when slots are available. Once an avatar is ACTIVE, add the printed portrait-specific ID to the deployed environment and disable sandbox mode only after a successful session test.
 
-For persistent deployment, configure a stable `DB_FILE` outside the application release directory and set `NODE_ENV=production`. Workspace data uses a sibling JSON file and is suitable for an early-access single-process instance. A production multi-instance rollout should migrate to a shared database and session store. In production, legacy administration and legacy provider token endpoints require a configured `ADMIN_TOKEN`. Customer workspaces use their own authenticated sessions.
+For persistent deployment, configure a stable DB_FILE outside the application release directory and set NODE_ENV=production. Node 22.13+ is required. Workspace records are held in an AES-256-GCM encrypted SQLite database with an atomic write-ahead log. On first launch it migrates the existing sibling JSON file into SQLite and retains an encrypted legacy snapshot. Set DATA_ENCRYPTION_KEY to a stable 32-byte base64 key before first launch, or retain the automatically generated sibling key file with database backups. The current deployment uses a single Node process; multiple concurrent application instances require a shared transactional persistence and session store.
+
+### SaaS plans and usage
+
+Trial: 10 video minutes, one avatar, one store. Standard: 1,000 minutes, three avatars and three stores, $20 / AED 74 / INR 1,850 per month. Custom: 5,500 minutes, ten avatars, ten stores and five custom generations, $69 / AED 254 / INR 6,400 per month. Each tenant shares an allowance across all its agents, and the public demo has its own allowance. Video sessions reserve up to five minutes; LiveAvatar returns unused whole minutes on a confirmed server-side stop. Simli sessions retain their reserved allocation because the server cannot independently verify browser-side stop. The provider token limits Simli session duration and the app enforces a session timeout. Text chat remains available after video minutes run out. Super administrators may suspend businesses and change manually assigned plans; paid subscription changes are managed by Stripe.
+
+### Store connections
+
+Studio supports one-click Shopify authorization and WooCommerce application authorization, as well as existing merchant API credentials. For Shopify create an app in the Dev Dashboard, set SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET, and allow the exact redirect https://avatar.chatcartpro.com/api/commerce/shopify/callback. The app requests product, inventory, draft-order and order access. The connector exchanges for expiring offline credentials and refreshes them automatically. WooCommerce approval redirects to the merchant site and delivers the API keys through the HTTPS callback. Each store connection belongs to one tenant; each avatar is assigned to one connected store. Checkout revalidates products and pricing and sends shoppers to the merchant's payment page.
+
+### Subscription billing and super admin
+
+Use a restricted Stripe API key (STRIPE_SECRET_KEY) and create two separate subscription products with recurring monthly prices in USD, AED and INR. Put the price IDs in STRIPE_PRICE_STANDARD_USD/AED/INR and STRIPE_PRICE_CUSTOM_USD/AED/INR. Set STRIPE_WEBHOOK_SECRET for an endpoint at https://avatar.chatcartpro.com/api/billing/webhook. Subscribe to checkout.session.completed, checkout.session.async_payment_succeeded, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, invoice.paid, invoice.payment_failed, charge.refunded, charge.dispute.created and radar.early_fraud_warning.created. The server verifies the webhook signature and maps subscriptions to stored Stripe customer IDs. Enable Stripe Customer Portal for subscription management. Configure tax registrations and collection in Stripe before charging customers where required.
+
+The super-admin console at /super-admin.html requires SUPER_ADMIN_TOKEN or the existing ADMIN_TOKEN; use a strong private token. Never share that token with business customers. The console lists tenant accounts, agents, stores, subscription state, allocated minutes and active subscription revenue by currency. It can suspend accounts and grant plans for manually managed businesses. The customer Studio uses independent account authentication and never receives the super-admin credential.
 
 ## Legacy demonstration and admin tools
 

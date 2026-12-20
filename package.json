@@ -24,6 +24,7 @@
     "express": "^4.22.3",
     "livekit-client": "^2.26.3",
     "simli-client": "3.2.0",
+    "stripe": "23.2.0",
     "ws": "^8.23.4"
   },
   "devDependencies": {
@@ -31,6 +32,6 @@
   },
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13.0"
   }
 }
