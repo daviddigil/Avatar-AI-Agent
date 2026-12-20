@@ -24,7 +24,7 @@ export function createApp({ env = process.env, dbFile = env.DB_FILE ?? path.join
   mountWorkspaces(app, env, dbFile ? `${dbFile}.workspaces` : null);
 
   const requireAdmin = (req, res, next) => {
-    if (!env.ADMIN_TOKEN || req.get('Authorization') === `Bearer ${env.ADMIN_TOKEN}`) return next();
+    if ((!env.ADMIN_TOKEN && env.NODE_ENV !== 'production') || (env.ADMIN_TOKEN && req.get('Authorization') === `Bearer ${env.ADMIN_TOKEN}`)) return next();
     res.status(401).json({ error: 'admin token required' });
   };
 
@@ -74,9 +74,10 @@ export function createApp({ env = process.env, dbFile = env.DB_FILE ?? path.join
   });
 
   // Realtime session tokens (browser connects directly to vendor with a short-lived token)
-  app.post('/api/realtime/heygen', async (_, res) => res.json(await heygenToken(env)));
-  app.post('/api/realtime/openai', async (req, res) => res.json(await openaiRealtimeToken(env, req.body)));
-  app.post('/api/realtime/google', async (_, res) => res.json(await geminiLiveToken(env)));
+  const legacyRealtime = (req, res, next) => env.NODE_ENV === 'production' ? requireAdmin(req, res, next) : next();
+  app.post('/api/realtime/heygen', legacyRealtime, async (_, res) => res.json(await heygenToken(env)));
+  app.post('/api/realtime/openai', legacyRealtime, async (req, res) => res.json(await openaiRealtimeToken(env, req.body)));
+  app.post('/api/realtime/google', legacyRealtime, async (_, res) => res.json(await geminiLiveToken(env)));
 
   return app;
 }
