@@ -1,16 +1,32 @@
 # ChatCartPro Avatar Agent
 
-A multilingual **avatar AI shopping agent** that plugs into any e-commerce store. It finds products, checks live stock, places orders and answers customers in their own language, all through a talking avatar.
+A multilingual sales and customer support agent with a self-service avatar studio, business knowledge, commerce tools, lead capture and an embeddable visitor experience.
+
+**Early access:** [Avatar Studio](https://avatar.chatcartpro.com/dashboard.html), [interactive demo](https://avatar.chatcartpro.com/call.html?agent=demo), and [ChatCartPro product page](https://chatcartpro.com/ai-avatar-agent/).
+
+## Customer application
+
+- `/dashboard.html` — register, configure an avatar, import a website page or text document, connect a Shopify catalog, publish and review leads/conversations.
+- `/call.html?agent=demo` — public sample-store conversation with product results and confirmed demo checkout.
+- `/embed.js` — the dashboard provides an embed snippet for each published agent.
+
+For realistic live video, set `LIVEAVATAR_API_KEY` and `OPENAI_API_KEY` in the server environment. Start with `LIVEAVATAR_SANDBOX=true`. To enable a paid, trained avatar, set `LIVEAVATAR_SANDBOX=false` and `LIVEAVATAR_AVATAR_ID` or the portrait-specific `LIVEAVATAR_AVA_ID`, `LIVEAVATAR_MAYA_ID` and `LIVEAVATAR_ALEX_ID` values. The original marketing portraits require separate LiveAvatar training before their provider IDs can be used. Never enable a production avatar without validating the live session and provider limits.
+
+The video path uses LiveAvatar LITE and WebRTC with OpenAI PCM speech. Text chat is available when video or speech is unconfigured. Voice input uses browser speech recognition where supported. The initial self-service storefront integration is Shopify; the legacy admin APIs also contain WooCommerce and custom store connectors. Human contact requests are recorded in the dashboard for team follow-up. Existing ChatCartPro shared account and knowledge integrations, self-hosted video and full-duplex streaming are future work.
+
+For persistent deployment, configure a stable `DB_FILE` outside the application release directory and set `NODE_ENV=production`. Workspace data uses a sibling JSON file and is suitable for an early-access single-process instance. A production multi-instance rollout should migrate to a shared database and session store. In production, legacy administration and legacy provider token endpoints require a configured `ADMIN_TOKEN`. Customer workspaces use their own authenticated sessions.
+
+## Legacy demonstration and admin tools
 
 ![chat](docs/screenshot-chat.png)
 
 ## Pages
 `/` landing page (industries, features, FAQ, live demo widget) · `/agent.html` full chat · `/admin.html` avatar studio · `/widget.js` embed script
 
-## Three engine options (pick one per avatar)
+### Legacy engine options
 | Engine | Face | Brain | Keys |
 |---|---|---|---|
-| **HeyGen streaming avatar** | Realistic HeyGen video avatar that lip-syncs the agent's answers (`task_type: repeat`) | First configured LLM below | `HEYGEN_API_KEY` + one LLM |
+| **Retired HeyGen streaming API** | Legacy interface retained for existing demonstrations | First configured LLM below | Use LiveAvatar in the current customer application |
 | **Self-hosted** | Built-in SVG or photo avatar with lip-sync and browser voice | Any OpenAI-compatible server (Ollama, vLLM, LM Studio) | `SELF_HOSTED_LLM_URL` |
 | **Google Gemini / OpenAI** | Built-in avatar (Gemini Live / OpenAI Realtime token endpoints included) | Gemini or GPT with tool calling | `GEMINI_API_KEY` / `OPENAI_API_KEY` |
 
@@ -39,7 +55,7 @@ Create avatars with a name, persona, colours **or an uploaded photo**, voice, de
 ```bash
 cp .env.example .env   # fill in the keys you have
 npm install
-npm start              # http://localhost:3000
+node --env-file=.env src/start.js  # http://localhost:3000
 ```
 Docker: `docker build -t chatcartpro-agent . && docker run -p 3000:3000 --env-file .env chatcartpro-agent`
 
@@ -49,7 +65,7 @@ It also runs on Railway, Fly.io, Cloud Run or any VPS via the Dockerfile.
 
 ## Tests
 ```bash
-npm test      # 10 API/agent tests: tool loop, ordering, stock, languages, connectors, auth
+npm test      # 11 API/agent tests including isolated workspace, lead, and checkout flow
 npm run e2e   # Playwright: chat → search → order → Spanish → avatar studio → Hindi → embed widget
 ```
 CI runs both on every push (`.github/workflows/ci.yml`).

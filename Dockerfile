@@ -6,4 +6,4 @@ COPY src ./src
 COPY public ./public
 ENV PORT=3000 NODE_ENV=production
 EXPOSE 3000
-CMD ["node", "src/server.js"]
+CMD ["node", "src/start.js"]

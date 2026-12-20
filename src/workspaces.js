@@ -144,6 +144,7 @@ export function mountWorkspaces(app, env, file) {
     if (v.conversation.messages.length >= 120) return res.status(429).json({ error: 'Start a new conversation.' });
     v.busy = true;
     try {
+      const previousQuote = v.pending?.id;
       const matches = retrieve(w.knowledge, message);
       const store = storeFor(w);
       const restricted = {
@@ -169,7 +170,7 @@ export function mountWorkspaces(app, env, file) {
       if (/\b(human|representative|contact team|speak to (a|someone))\b/i.test(message)) out = { reply: 'I can help you contact our team. Select Contact team and share your details so they can follow up.', lang: 'en', actions: [] };
       else if (!env.OPENAI_API_KEY && !env.GEMINI_API_KEY && !env.SELF_HOSTED_LLM_URL && matches.length) out = { reply: matches[0].text.slice(0, 700), lang: 'en', actions: [] };
       else out = await agentTurn({ text: message, session: v, store: restricted, avatar, provider: 'heygen', env, langOverride: w.language });
-      const reply = v.pending ? 'I prepared your order. Review the items and total in the checkout form, then confirm to continue.' : out.reply;
+      const reply = v.pending && v.pending.id !== previousQuote ? 'I prepared your order. Review the items and total in the checkout form, then confirm to continue.' : out.reply;
       v.conversation.messages.push({ role: 'user', text: message }, { role: 'assistant', text: reply });
       if (w.id !== 'demo' && !w.conversations.includes(v.conversation)) { w.conversations.unshift(v.conversation); w.conversations = w.conversations.slice(0, 200); }
       if (w.id !== 'demo') save();
