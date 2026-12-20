@@ -1,26 +1,116 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ChatCartPro Avatar Agent</title><link rel="stylesheet" href="/style.css"></head><body>
-<header><b>🛒 ChatCartPro</b> Avatar Agent<a href="/admin.html">Avatar studio & store setup →</a></header>
-<div class="wrap">
-  <div class="card">
-    <div id="avatar"></div>
-    <label>Avatar <select id="avatarSel"></select></label>
-    <label>Engine <select id="provider">
-      <option value="heygen">HeyGen streaming avatar</option>
-      <option value="selfhosted">Self-hosted (local LLM + built-in avatar)</option>
-      <option value="google">Google Gemini (Live)</option>
-      <option value="openai">OpenAI (Realtime)</option></select></label>
-    <label>Language <select id="lang"><option value="auto">Auto-detect</option></select></label>
-    <label><input type="checkbox" id="voiceOn" checked style="width:auto"> Speak replies</label>
-    <p class="status" id="status"></p>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChatCartPro Avatar Agent — a video-call sales assistant for your online store</title>
+<meta name="description" content="An AI avatar that talks to your shoppers in their language, checks live stock and helps them place orders. Works with Shopify, WooCommerce and any store.">
+<style>
+:root{--ink:#14122b;--muted:#5d5a78;--brand:#6c5ce7;--brand2:#9b8cff;--bg:#f7f6ff;--card:#fff;--line:#e7e5f7}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:#fff;line-height:1.55}
+a{color:inherit;text-decoration:none}.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+nav{position:sticky;top:0;z-index:20;background:#ffffffe6;backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:28px;height:64px}nav b{font-size:19px}nav .links{display:flex;gap:22px;margin-left:auto;font-size:15px;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--brand);color:#fff;padding:12px 22px;border-radius:12px;font-weight:600;border:0;cursor:pointer;font-size:16px}
+.btn.ghost{background:#fff;color:var(--brand);border:1.5px solid var(--brand)}.btn.sm{padding:9px 16px;font-size:14px}
+@media(max-width:760px){nav .links a:not(.btn){display:none}}
+.hero{background:radial-gradient(1200px 500px at 70% -10%,#e5e0ff,transparent),var(--bg);padding:72px 0 56px}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}@media(max-width:860px){.hero .wrap{grid-template-columns:1fr}}
+.pill{display:inline-block;background:#ece9ff;color:#4b3fc9;padding:6px 14px;border-radius:99px;font-size:13px;font-weight:600}
+h1{font-size:clamp(34px,5vw,56px);line-height:1.08;margin:16px 0;letter-spacing:-.02em}h1 em{font-style:normal;color:var(--brand)}
+.lead{font-size:19px;color:var(--muted);max-width:560px}.cta{display:flex;gap:12px;margin-top:26px;flex-wrap:wrap}
+.note{font-size:13px;color:var(--muted);margin-top:14px}
+.mock{background:#14122b;border-radius:24px;padding:14px;box-shadow:0 30px 60px #6c5ce733;max-width:340px;margin:0 auto}
+.mock .scr{background:linear-gradient(#ece9ff,#f7f6ff);border-radius:16px;height:300px;position:relative;overflow:hidden}
+.mock .face{position:absolute;inset:0;display:flex;justify-content:center;align-items:flex-end}
+.mock .cap{position:absolute;left:10px;right:10px;top:10px;background:#000b;color:#fff;border-radius:10px;padding:8px 12px;font-size:13px}
+.mock .bar{display:flex;gap:14px;justify-content:center;padding:12px 0 2px}.mock .bar i{width:38px;height:38px;border-radius:50%;background:#444;display:block}.mock .bar i.r{background:#c0392b;width:50px;border-radius:20px}
+section{padding:72px 0}section.alt{background:var(--bg)}
+h2{font-size:clamp(28px,3.5vw,40px);margin:0 0 12px;letter-spacing:-.02em}.sub{color:var(--muted);font-size:18px;max-width:680px;margin:0 0 36px}
+.grid{display:grid;gap:18px}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}@media(max-width:900px){.g3,.g4{grid-template-columns:1fr 1fr}}@media(max-width:560px){.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}.card h3{margin:10px 0 6px;font-size:18px}.card p{margin:0;color:var(--muted);font-size:15px}.ico{font-size:28px}
+.step b{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--brand);color:#fff}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}.tabs button{border:1.5px solid var(--line);background:#fff;padding:10px 16px;border-radius:99px;cursor:pointer;font:inherit;font-weight:600;color:var(--muted)}
+.tabs button[aria-selected=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.ind{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}@media(max-width:860px){.ind{grid-template-columns:1fr}}
+.ind ul{padding-left:20px;color:var(--muted)}.ind ul li{margin:8px 0}
+.chat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px;min-height:250px}
+.m{max-width:85%;padding:10px 14px;border-radius:14px;font-size:15px}.m.u{align-self:flex-end;background:var(--brand);color:#fff}.m.a{background:#f0eeff}
+.tag{font-size:11px;color:#888;margin-top:-4px}
+.plat{display:flex;flex-wrap:wrap;gap:12px}.plat span{border:1px solid var(--line);background:#fff;border-radius:12px;padding:12px 20px;font-weight:600}
+details{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:10px}summary{cursor:pointer;font-weight:600}details p{color:var(--muted);margin:10px 0 0}
+.final{background:var(--ink);color:#fff;border-radius:24px;padding:48px 28px;text-align:center}.final p{color:#c9c4ff}
+footer{padding:36px 0;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}footer .wrap{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between}
+</style></head><body>
+<nav><div class="wrap"><b>🛒 ChatCartPro</b><div class="links"><a href="#how">How it works</a><a href="#industries">Industries</a><a href="#features">Features</a><a href="#faq">FAQ</a><a class="btn sm" href="/admin.html">Set up your avatar</a></div></div></nav>
+
+<header class="hero"><div class="wrap">
+  <div>
+    <span class="pill">AI avatar for online stores</span>
+    <h1>Turn store visitors into customers with a <em>face-to-face</em> AI shopping assistant</h1>
+    <p class="lead">Your avatar greets shoppers on a video call, answers in their language, checks live stock and helps them place the order. No scripts and no waiting for a human.</p>
+    <div class="cta"><button class="btn" id="tryBtn">📹 Talk to Ava now</button><a class="btn ghost" href="#industries">See it in your industry</a></div>
+    <p class="note">The demo runs on a sample store. Connect yours in a few minutes.</p>
   </div>
-  <div class="card">
-    <div id="log" aria-live="polite"></div>
-    <div class="chips" id="chips">
-      <button type="button">Show me headphones</button><button type="button">¿Tienen zapatos?</button>
-      <button type="button">order 1 of p4</button><button type="button">मुझे बैग चाहिए</button></div>
-    <form class="row" id="f"><button type="button" id="mic" class="ghost" title="Speak">🎤</button>
-      <input id="q" placeholder="Ask about products, stock, or place an order…" autocomplete="off"><button id="send">Send</button></form>
+  <div class="mock" aria-hidden="true"><div class="scr"><div class="face"><svg viewBox="0 0 200 220" width="240"><path d="M30 220c5-45 35-60 70-60s65 15 70 60z" fill="#6c5ce7"/><rect x="85" y="130" width="30" height="35" fill="#f1c27d"/><ellipse cx="100" cy="95" rx="48" ry="56" fill="#f1c27d"/><path d="M52 90c0-40 20-58 48-58s48 18 48 58c-8-22-25-30-48-30s-40 8-48 30z" fill="#3b2a20"/><ellipse cx="82" cy="98" rx="5" ry="6" fill="#222"/><ellipse cx="118" cy="98" rx="5" ry="6" fill="#222"/><ellipse cx="100" cy="128" rx="12" ry="5" fill="#a33"/></svg></div>
+    <div class="cap">Yes, the white sneakers are in stock. Want me to order your size?</div></div><div class="bar"><i></i><i class="r"></i><i></i></div></div>
+</div></header>
+
+<section id="how"><div class="wrap"><h2>From hello to order in three steps</h2><p class="sub">The avatar is the friendly face. Behind it, the agent talks to your real store.</p>
+  <div class="grid g3">
+    <div class="card step"><b>1</b><h3>Shopper joins the call</h3><p>A floating avatar invites visitors to talk. One click starts a call with the camera off by default.</p></div>
+    <div class="card step"><b>2</b><h3>Avatar understands and answers</h3><p>It replies by voice and live captions in the shopper's language, using your real products, prices and stock.</p></div>
+    <div class="card step"><b>3</b><h3>Order placed securely</h3><p>After the shopper confirms, the agent creates the order and sends them to your store's own checkout for payment.</p></div>
+  </div></div></section>
+
+<section id="industries" class="alt"><div class="wrap"><h2>Built for the way your industry sells</h2><p class="sub">Pick a category to see the kind of conversation your avatar can have. Examples are illustrative.</p>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="ind"><div><h3 id="indTitle" style="margin-top:0"></h3><p id="indDesc" style="color:var(--muted)"></p><ul id="indList"></ul></div><div class="chat" id="indChat" aria-live="polite"></div></div>
+</div></section>
+
+<section id="features"><div class="wrap"><h2>Everything a great sales associate does</h2><p class="sub">Without extra headcount and in every language.</p>
+  <div class="grid g3">
+    <div class="card"><div class="ico">🌍</div><h3>Speaks your customers' language</h3><p>Detects the shopper's language and replies in it, by voice and captions.</p></div>
+    <div class="card"><div class="ico">📦</div><h3>Live stock and prices</h3><p>Answers come from your store, not from guesses. It won't sell what you don't have.</p></div>
+    <div class="card"><div class="ico">🧾</div><h3>Places the order</h3><p>Confirms items and totals first, then creates the order and hands over a secure payment link.</p></div>
+    <div class="card"><div class="ico">🧑‍🎨</div><h3>Your avatar, your brand</h3><p>Build an avatar from colours or a photo, add your logo, headline and store policies.</p></div>
+    <div class="card"><div class="ico">⚙️</div><h3>Pick your engine</h3><p>HeyGen video avatar, a self-hosted model on your own servers, or Google Gemini / OpenAI.</p></div>
+    <div class="card"><div class="ico">🔌</div><h3>One line to install</h3><p>Paste a single script tag on any website. Shopify, WooCommerce and custom stores are supported.</p></div>
   </div>
-</div>
-<script type="module" src="/app.js"></script></body></html>
+  <h3 style="margin-top:44px">Connects to</h3><div class="plat"><span>Shopify</span><span>WooCommerce</span><span>Any store via simple REST API</span></div>
+</div></section>
+
+<section class="alt" id="faq"><div class="wrap" style="max-width:780px"><h2>Questions</h2>
+  <details><summary>Does the avatar take payments?</summary><p>No. It never asks for card details. It creates the order and sends the shopper to your store's secure checkout.</p></details>
+  <details><summary>Which languages are supported?</summary><p>With an AI engine connected (Gemini, OpenAI or a self-hosted model) it can reply in any language the model supports. The built-in fallback covers English, Spanish, French, German, Portuguese, Hindi and Arabic.</p></details>
+  <details><summary>Can I use my own face or brand?</summary><p>Yes. Upload a photo or pick colours in the avatar studio, add your logo and write your own store policies. For a lifelike video avatar, connect HeyGen.</p></details>
+  <details><summary>Can I host it myself?</summary><p>Yes. It is a Node.js app with a Dockerfile, and the self-hosted engine works with Ollama, vLLM or LM Studio so shopper data stays on your servers.</p></details>
+  <details><summary>Does it work on mobile?</summary><p>Yes. The call panel goes full-screen on phones. Voice input works in Chrome and Edge, and shoppers can always type instead.</p></details>
+</div></section>
+
+<section><div class="wrap"><div class="final"><h2>Let shoppers talk to your store</h2><p>Try the demo, then connect your own products.</p>
+  <div class="cta" style="justify-content:center"><button class="btn" id="tryBtn2">📹 Talk to Ava</button><a class="btn ghost" href="/admin.html">Set up your avatar</a></div></div></div></section>
+
+<footer><div class="wrap"><span>© ChatCartPro</span><span><a href="/agent.html">Full chat demo</a> · <a href="/admin.html">Avatar studio</a></span></div></footer>
+
+<script>
+const IND = {
+  'Fashion': { icon: '👗', d: 'Help shoppers find the right style, size and fit.', pts: ['Suggest outfits for an occasion', 'Check sizes in stock', 'Answer return and delivery questions'], chat: [['u', 'Do you have black t-shirts in M?'], ['a', 'Yes, the Classic Black T-Shirt is in stock in M for $19.99. Want me to add one?'], ['u', 'Yes, two please']] },
+  'Electronics': { icon: '🎧', d: 'Explain specs in plain language and compare options.', pts: ['Compare models by price and features', 'Confirm availability before checkout', 'Explain warranty and delivery'], chat: [['u', 'Which headphones have Bluetooth?'], ['a', 'The Wireless Bluetooth Headphones, $129, with 17 in stock. Shall I order them?']] },
+  'Beauty': { icon: '💄', d: 'Guide shoppers through shades, routines and ingredients.', pts: ['Recommend by skin type or concern', 'Build a starter routine', 'Flag ingredient questions for your team'], chat: [['u', 'I have dry skin, what do you suggest?'], ['a', 'I can suggest a gentle cleanser and a rich moisturiser. Shall I show what is in stock?']] },
+  'Home & Furniture': { icon: '🛋️', d: 'Make bigger purchases feel easier with a guide on call.', pts: ['Answer size, material and delivery questions', 'Check stock across variants', 'Guide shoppers to complete the order'], chat: [['u', 'Is the leather backpack in stock?'], ['a', 'Yes, 8 left at $149. Would you like me to place the order for you?']] },
+  'Grocery': { icon: '🛒', d: 'Fast repeat orders by voice, in the shopper\'s own language.', pts: ['Order staples by voice', 'Suggest alternatives when an item is out', 'Support regional languages'], chat: [['u', 'मुझे कॉफी मग चाहिए'], ['a', 'माफ़ कीजिए, कॉफ़ी मग अभी स्टॉक में नहीं है। मैं कुछ और दिखाऊँ?']] },
+  'Health & Wellness': { icon: '🌿', d: 'Help shoppers find products and policies, with clear limits.', pts: ['Product discovery and usage info from your catalog', 'Escalate medical questions to your team', 'Store-approved answers only'], chat: [['u', 'What do you have for sleep?'], ['a', 'Here are the products in that category. I can share what is on the label, but for medical advice please ask a professional.']] },
+};
+const $ = s => document.querySelector(s); const tabs = $('#tabs');
+Object.keys(IND).forEach((k, i) => { const b = document.createElement('button'); b.role = 'tab'; b.textContent = IND[k].icon + ' ' + k; b.onclick = () => pick(k); tabs.append(b); });
+function pick(k) {
+  [...tabs.children].forEach(b => b.setAttribute('aria-selected', b.textContent.includes(k)));
+  const d = IND[k]; $('#indTitle').textContent = k; $('#indDesc').textContent = d.d;
+  $('#indList').innerHTML = d.pts.map(p => `<li>${p}</li>`).join('');
+  $('#indChat').innerHTML = d.chat.map(([w, t]) => `<div class="m ${w}">${t}</div>`).join('') + '<div class="tag">Illustrative conversation</div>';
+}
+pick('Fashion');
+const open = () => { const t = setInterval(() => { if (window.ChatCartProWidget) { clearInterval(t); ChatCartProWidget.open(); } }, 100); setTimeout(() => clearInterval(t), 5000); };
+$('#tryBtn').onclick = $('#tryBtn2').onclick = open;
+</script>
+<script src="/widget.js" data-avatar="default"></script>
+</body></html>

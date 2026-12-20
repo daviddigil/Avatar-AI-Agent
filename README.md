@@ -4,6 +4,9 @@ A multilingual **avatar AI shopping agent** that plugs into any e-commerce store
 
 ![chat](docs/screenshot-chat.png)
 
+## Pages
+`/` landing page (industries, features, FAQ, live demo widget) · `/agent.html` full chat · `/admin.html` avatar studio · `/widget.js` embed script
+
 ## Three engine options (pick one per avatar)
 | Engine | Face | Brain | Keys |
 |---|---|---|---|

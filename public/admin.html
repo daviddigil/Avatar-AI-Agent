@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ChatCartPro — Avatar Studio</title><link rel="stylesheet" href="/style.css"></head><body>
-<header><b>🛒 ChatCartPro</b> Avatar Studio<a href="/">← Live agent</a></header>
+<header><b>🛒 ChatCartPro</b> Avatar Studio<a href="/agent.html">← Live agent</a></header>
 <div class="wrap">
   <div class="card"><div id="avatar"></div><p class="status">Live preview</p>
     <button type="button" class="ghost" id="testVoice">▶ Test voice</button></div>
@@ -62,7 +62,7 @@ $('#save').onclick = async () => { const r = await fetch('/api/avatars', { metho
   const a = await r.json(); if (!r.ok) return $('#saveMsg').textContent = a.error;
   if (![...$('#existing').options].some(o => o.value === a.id)) $('#existing').add(new Option(a.name, a.id));
   avatars = avatars.filter(x => x.id !== a.id).concat(a); $('#existing').value = a.id; preview();
-  $('#saveMsg').innerHTML = `<span class="ok">Saved ✓</span> <a href="/?avatar=${a.id}">Open live agent</a>`; };
+  $('#saveMsg').innerHTML = `<span class="ok">Saved ✓</span> <a href="/agent.html?avatar=${a.id}">Open live agent</a>`; };
 $('#del').onclick = async () => { if (!$('#existing').value) return; await fetch('/api/avatars/' + $('#existing').value, { method: 'DELETE', headers: hdrs() }); location.reload(); };
 function renderFields() { $('#sfields').innerHTML = FIELDS[$('#stype').value].map(([k, ph]) => `<label>${k}<input data-k="${k}" placeholder="${ph}"></label>`).join(''); }
 $('#stype').onchange = renderFields;
