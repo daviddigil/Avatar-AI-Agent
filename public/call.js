@@ -1,7 +1,7 @@
 import { speechLang, speak } from './avatar.js';
 const $ = s => document.querySelector(s), agent = new URLSearchParams(location.search).get('agent') || 'demo';
 const root = `/api/public/${encodeURIComponent(agent)}`;
-let profile, token, room, socket, heartbeat, pending, videoEnabled = false, speaking = false, voice = false, recorder, busy = false;
+let profile, token, room, socket, heartbeat, pending, videoEnabled = false, speaking = false, voice = false, recorder, media, busy = false, speechEpoch = 0;
 const status = message => { $('#status').textContent = message; };
 async function request(path, method = 'GET', body) {
   const response = await fetch(root + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
@@ -23,12 +23,16 @@ async function init() {
   } catch(e) { status(e.message); $('#composer').querySelector('button').disabled = true; $('#startVideo').disabled = true; }
 }
 function command(type, extra = {}) { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type, ...extra })); }
+function interrupt() { speechEpoch++; if (speaking || videoEnabled) command('agent.interrupt'); speaking = false; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
 async function startVideo() {
   $('#startVideo').disabled = true; status('Connecting to live video…');
   try {
     const session = await (await request('/video', 'POST', {})).json();
-    const sdk = await import('https://esm.sh/livekit-client@2.15.5'); room = new sdk.Room();
-    room.on(sdk.RoomEvent.TrackSubscribed, track => { const element = track.attach(); element.autoplay = true; if (track.kind === 'video') element.playsInline = true; $('#stage').append(element); });
+    const sdk = await import('/vendor/livekit/livekit-client.esm.mjs'); room = new sdk.Room();
+    let videoArrived;
+    const videoTrack = new Promise(resolve => { videoArrived = resolve; });
+    room.on(sdk.RoomEvent.TrackSubscribed, track => { const element = track.attach(); element.autoplay = true; if (track.kind === 'video') { element.playsInline = true; videoArrived(); } $('#stage').append(element); });
+    room.on(sdk.RoomEvent.AudioPlaybackStatusChanged, () => { $('#enableSound').hidden = room?.canPlaybackAudio !== false; });
     room.on(sdk.RoomEvent.Disconnected, () => { if (videoEnabled) { videoEnabled = false; status('Live video disconnected. Continue by text.'); void stopVideo(); } });
     await room.connect(session.url, session.accessToken);
     socket = new WebSocket(session.socketUrl);
@@ -38,17 +42,23 @@ async function startVideo() {
       socket.onerror = () => { clearTimeout(wait); reject(new Error('Video connection unavailable')); };
       socket.onclose = () => { clearTimeout(wait); reject(new Error('Video connection closed')); if (videoEnabled) { videoEnabled = false; status('Live video disconnected. Continue by text.'); void stopVideo(); } };
     });
+    let trackTimer;
+    try { await Promise.race([videoTrack, new Promise((_, reject) => { trackTimer = setTimeout(() => reject(new Error('Live video track did not arrive.')), 15_000); })]); }
+    finally { clearTimeout(trackTimer); }
     videoEnabled = true; heartbeat = setInterval(() => command('session.keep_alive'), 45_000); $('#mode').textContent = session.sandbox ? 'Live video · sandbox' : 'Live video'; $('#stopVideo').hidden = false; $('#startVideo').hidden = true; status('Live video connected.');
+    await room.startAudio().catch(() => { $('#enableSound').hidden = false; });
+    if (!busy) await videoSpeak().catch(() => status('Live video connected. Voice is temporarily unavailable.'));
   } catch(error) { await stopVideo(); status(error.message || 'Video unavailable'); }
 }
 async function stopVideo() {
-  videoEnabled = false; speaking = false; clearInterval(heartbeat); socket?.close(); socket = null; if (room) { const current = room; room = null; await current.disconnect(); }
-  $('#stage').querySelectorAll('video,audio').forEach(el => el.remove()); $('#mode').textContent = 'AI assistant'; $('#stopVideo').hidden = true; $('#startVideo').hidden = false; $('#startVideo').disabled = !profile?.videoReady;
+  speechEpoch++; videoEnabled = false; speaking = false; clearInterval(heartbeat); socket?.close(); socket = null; if (room) { const current = room; room = null; await current.disconnect(); }
+  $('#stage').querySelectorAll('video,audio').forEach(el => el.remove()); $('#mode').textContent = 'AI assistant'; $('#stopVideo').hidden = true; $('#enableSound').hidden = true; $('#startVideo').hidden = false; $('#startVideo').disabled = !profile?.videoReady;
   if (token) await request('/video', 'DELETE').catch(() => {});
 }
 async function videoSpeak() {
+  const epoch = speechEpoch;
   const audio = new Uint8Array(await (await request('/speech','POST',{})).arrayBuffer());
-  if (!videoEnabled) return; speaking = true; const event_id = crypto.randomUUID();
+  if (!videoEnabled || epoch !== speechEpoch) return; speaking = true; const event_id = crypto.randomUUID();
   for (let offset = 0; offset < audio.length; offset += 48000) {
     const bytes = audio.subarray(offset, offset + 48000); let binary = ''; for (const byte of bytes) binary += String.fromCharCode(byte);
     command('agent.speak', { event_id, audio: btoa(binary) });
@@ -57,7 +67,7 @@ async function videoSpeak() {
 }
 async function say(text) {
   if (!token || busy || !text.trim()) return; busy = true; $('#composer button').disabled = true; add('user', text); $('#composer').elements.message.value = '';
-  if (speaking) { command('agent.interrupt'); speaking = false; } if ('speechSynthesis' in window) speechSynthesis.cancel();
+  interrupt();
   try { const answer = await (await request('/chat', 'POST', { message: text })).json(); add('assistant', answer.reply); showProducts(answer.products || []); pending = answer.pending; $('#reviewOrder').hidden = !pending;
     if (videoEnabled) { try { await videoSpeak(); } catch { status('Live speech unavailable. The answer is shown in chat.'); } }
     else if (voice) speak(answer.reply, answer.lang, 'female', { speaking() {} });
@@ -66,10 +76,39 @@ async function say(text) {
 }
 $('#composer').onsubmit = e => { e.preventDefault(); void say(e.target.elements.message.value); };
 $('#startVideo').onclick = startVideo; $('#stopVideo').onclick = () => { void stopVideo(); status('Video ended. You can continue by text.'); };
+$('#enableSound').onclick = async () => { try { await room?.startAudio(); $('#enableSound').hidden = true; } catch { status('Enable sound in your browser and retry.'); } };
 $('#voiceToggle').onclick = e => { voice = !voice; e.target.setAttribute('aria-pressed', String(voice)); e.target.textContent = voice ? 'Voice on' : 'Voice off'; if (!voice && 'speechSynthesis' in window) speechSynthesis.cancel(); };
+function microphoneState(active) { $('#mic').setAttribute('aria-pressed', String(active)); $('#mic').textContent = active ? '■ Finish recording' : '🎙 Speak'; }
+async function recordVoice() {
+  if (media) { if (media.state === 'recording') media.stop(); return; }
+  if (busy) return status('Please wait for the current reply.');
+  interrupt(); $('#mic').disabled = true;
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false });
+    const format = ['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(type => MediaRecorder.isTypeSupported(type));
+    media = format ? new MediaRecorder(stream, { mimeType: format }) : new MediaRecorder(stream);
+    const chunks = []; let size = 0, failed = false;
+    media.ondataavailable = event => { size += event.data.size; if (size > 3_000_000) { failed = true; if (media?.state === 'recording') media.stop(); } else if (event.data.size) chunks.push(event.data); };
+    const timeout = setTimeout(() => { if (media?.state === 'recording') media.stop(); }, 15_000);
+    media.onerror = () => { failed = true; status('Recording failed. Try again or type your question.'); if (media?.state === 'recording') media.stop(); };
+    media.onstop = async () => {
+      clearTimeout(timeout); stream.getTracks().forEach(track => track.stop());
+      const type = media.mimeType || format; media = null; microphoneState(false); command('agent.stop_listening');
+      if (failed || size < 100) return status('No usable recording. Please try again.');
+      $('#mic').disabled = true; status('Transcribing your message…');
+      try { const response = await fetch(root + '/transcribe', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body: new Blob(chunks, { type }) }); const result = await response.json(); if (!response.ok || !result.text) throw new Error(result.error || 'No speech detected.'); status(''); await say(result.text); }
+      catch (error) { status(error.message); }
+      finally { $('#mic').disabled = false; }
+    };
+    command('agent.start_listening'); media.start(250); microphoneState(true); status('Listening. Press Finish recording when done.');
+  } catch { stream?.getTracks().forEach(track => track.stop()); media = null; microphoneState(false); status('Microphone unavailable. Check permission or type your message.'); }
+  finally { $('#mic').disabled = false; }
+}
 $('#mic').onclick = () => {
+  if (profile?.transcriptionReady && window.MediaRecorder && navigator.mediaDevices?.getUserMedia) return void recordVoice();
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SpeechRecognition) return status('Voice input is unavailable in this browser. Type your message instead.');
-  if (recorder) { recorder.abort(); return; } if (videoEnabled) { command('agent.interrupt'); command('agent.start_listening'); }
+  if (recorder) { recorder.abort(); return; } if (videoEnabled) { interrupt(); command('agent.start_listening'); }
   if ('speechSynthesis' in window) speechSynthesis.cancel(); recorder = new SpeechRecognition(); recorder.lang = profile?.language === 'auto' ? navigator.language : speechLang(profile?.language); recorder.interimResults = false;
   $('#mic').setAttribute('aria-pressed','true'); $('#mic').textContent = 'Listening…'; recorder.onresult = e => void say(e.results[0][0].transcript); recorder.onerror = () => status('Microphone unavailable. Type your message instead.'); recorder.onend = () => { recorder = null; $('#mic').textContent = '🎙 Speak'; $('#mic').setAttribute('aria-pressed','false'); command('agent.stop_listening'); }; try { recorder.start(); } catch { recorder = null; status('Microphone unavailable.'); }
 };

@@ -19,7 +19,7 @@ document.querySelectorAll('[data-portrait]').forEach(el => el.onclick = () => ch
 function refresh() {
   const w = workspace; $('#workspaceName').textContent = w.company; $('#overviewName').textContent = w.name; $('#publishStatus').textContent = w.published ? 'Published' : 'Draft agent';
   $('#countKnowledge').textContent = w.knowledge.length; $('#countChats').textContent = w.conversations.length; $('#countLeads').textContent = w.leads.length;
-  const form = $('#avatarForm'); for (const key of ['company','name','voice','language','instructions']) form.elements[key].value = w[key] || '';
+  const form = $('#avatarForm'); for (const key of ['company','name','voice','language','instructions']) form.elements[key].value = key === 'voice' ? ({ nova: 'marin', onyx: 'cedar' }[w[key]] || w[key]) : w[key] || '';
   choose(w.portrait); $('#published').checked = w.published; $('#storeForm').elements.type.value = w.storeType; $('#shopify').hidden = w.storeType !== 'shopify';
   $('#videoReadiness').textContent = w.videoReady ? 'Live video provider is configured.' : 'Text agent is available. Live video requires provider configuration.';
   const url = `${location.origin}/call.html?agent=${encodeURIComponent(w.id)}`; $('#previewLink').href = url; $('#embed').value = `<script src="${location.origin}/embed.js" data-agent="${w.id}"></script>`;

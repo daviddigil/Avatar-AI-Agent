@@ -12,7 +12,20 @@ A multilingual sales and customer support agent with a self-service avatar studi
 
 For realistic live video, set `LIVEAVATAR_API_KEY` and `OPENAI_API_KEY` in the server environment. Start with `LIVEAVATAR_SANDBOX=true`. To enable a paid, trained avatar, set `LIVEAVATAR_SANDBOX=false` and `LIVEAVATAR_AVATAR_ID` or the portrait-specific `LIVEAVATAR_AVA_ID`, `LIVEAVATAR_MAYA_ID` and `LIVEAVATAR_ALEX_ID` values. The original marketing portraits require separate LiveAvatar training before their provider IDs can be used. Never enable a production avatar without validating the live session and provider limits.
 
-The video path uses LiveAvatar LITE and WebRTC with OpenAI PCM speech. Text chat is available when video or speech is unconfigured. Voice input uses browser speech recognition where supported. The initial self-service storefront integration is Shopify; the legacy admin APIs also contain WooCommerce and custom store connectors. Human contact requests are recorded in the dashboard for team follow-up. Existing ChatCartPro shared account and knowledge integrations, self-hosted video and full-duplex streaming are future work.
+The video path uses LiveAvatar LITE and WebRTC with OpenAI Realtime 24 kHz PCM speech. The default conversation model is `gpt-6-luna`, speech is `gpt-realtime-2.1-mini`, and microphone transcription uses `gpt-transcribe`. Text chat is available when video or speech is unconfigured. Browser speech recognition is the fallback when the OpenAI microphone pipeline is unavailable. The initial self-service storefront integration is Shopify; the legacy admin APIs also contain WooCommerce and custom store connectors. Human contact requests are recorded in the dashboard for team follow-up. Existing ChatCartPro shared account and knowledge integrations, self-hosted video and continuous full-duplex streaming are future work.
+
+### Custom avatar training
+
+The `avatar-training/` directory holds single-person portrait sources. Use the account's allowed custom avatar slots, starting with a 720p training resolution unless 1080p training is included in your LiveAvatar plan. From the repository root, with credentials saved privately in `.env`:
+
+```sh
+node --env-file=.env scripts/liveavatar-training.mjs check
+node --env-file=.env scripts/liveavatar-training.mjs list
+node --env-file=.env scripts/liveavatar-training.mjs create ava 720
+node --env-file=.env scripts/liveavatar-training.mjs status
+```
+
+The training command records submitted avatar IDs in the Git-ignored `data/` folder and avoids submitting an already-recorded avatar again. Training can take about 24 hours. Use the same commands for `maya` and `alex` when slots are available. Once an avatar is ACTIVE, add the printed portrait-specific ID to the deployed environment and disable sandbox mode only after a successful session test.
 
 For persistent deployment, configure a stable `DB_FILE` outside the application release directory and set `NODE_ENV=production`. Workspace data uses a sibling JSON file and is suitable for an early-access single-process instance. A production multi-instance rollout should migrate to a shared database and session store. In production, legacy administration and legacy provider token endpoints require a configured `ADMIN_TOKEN`. Customer workspaces use their own authenticated sessions.
 
@@ -65,7 +78,7 @@ It also runs on Railway, Fly.io, Cloud Run or any VPS via the Dockerfile.
 
 ## Tests
 ```bash
-npm test      # 11 API/agent tests including isolated workspace, lead, and checkout flow
+npm test      # 13 API/agent tests including workspace, checkout, and Realtime voice rendering
 npm run e2e   # Playwright: chat → search → order → Spanish → avatar studio → Hindi → embed widget
 ```
 CI runs both on every push (`.github/workflows/ci.yml`).

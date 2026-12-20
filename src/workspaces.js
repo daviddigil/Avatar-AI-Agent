@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createStore } from './stores/index.js';
 import { agentTurn } from './agent.js';
-import { createLiveAvatar, stopLiveAvatar, speechAudio } from './liveavatar.js';
+import { createLiveAvatar, stopLiveAvatar, speechAudio, transcribeAudio, availableVideo, realtimeVoice } from './liveavatar.js';
+import express from 'express';
 import { importWebsite } from './knowledge.js';
 
 const id = () => crypto.randomUUID();
@@ -92,13 +93,13 @@ export function mountWorkspaces(app, env, file) {
   app.post('/api/account/logout', (req, res) => { auth.delete(digest(bearer(req))); res.json({ ok: true }); });
   app.get('/api/workspace', requireUser, (req, res) => {
     const w = req.workspace;
-    res.json({ ...view(w), instructions: w.instructions, knowledge: w.knowledge, leads: w.leads, conversations: w.conversations, storeType: w.store.type, videoReady: Boolean(env.LIVEAVATAR_API_KEY && env.OPENAI_API_KEY) });
+    res.json({ ...view(w), instructions: w.instructions, knowledge: w.knowledge, leads: w.leads, conversations: w.conversations, storeType: w.store.type, videoReady: availableVideo(env, w.portrait) });
   });
   app.put('/api/workspace', requireUser, (req, res) => {
     const w = req.workspace, b = req.body;
     w.company = clean(b.company, 80) || w.company; w.name = clean(b.name, 40) || w.name;
     if (portraits.includes(b.portrait)) w.portrait = b.portrait;
-    if (['coral', 'alloy', 'ash', 'nova', 'onyx', 'sage'].includes(b.voice)) w.voice = b.voice;
+    if (['coral', 'alloy', 'ash', 'ballad', 'echo', 'sage', 'shimmer', 'verse', 'marin', 'cedar', 'nova', 'onyx'].includes(b.voice)) w.voice = realtimeVoice(b.voice);
     w.language = clean(b.language, 12) || 'auto'; w.instructions = clean(b.instructions, 4000);
     w.published = b.published === true; save(); res.json(view(w));
   });
@@ -129,7 +130,7 @@ export function mountWorkspaces(app, env, file) {
 
   app.get('/api/public/:id', (req, res) => {
     const w = find(req.params.id); if (!w) return res.status(404).json({ error: 'Agent unavailable.' });
-    res.json({ ...view(w), videoReady: Boolean(env.LIVEAVATAR_API_KEY && env.OPENAI_API_KEY) });
+    res.json({ ...view(w), videoReady: availableVideo(env, w.portrait), transcriptionReady: Boolean(env.OPENAI_API_KEY) });
   });
   app.post('/api/public/:id/session', gate('visitor', 15), (req, res) => {
     const w = find(req.params.id); if (!w) return res.status(404).json({ error: 'Agent unavailable.' });
@@ -204,9 +205,13 @@ export function mountWorkspaces(app, env, file) {
   app.post('/api/public/:id/video', gate('video', 5), requireVisitor, async (req, res) => {
     const v = req.visitor;
     if (v.video || v.starting || !limit(`video:${req.workspace.id}`, 20, 3600_000)) return res.status(429).json({ error: 'Video session limit reached. Text chat is available.' });
-    if (!env.LIVEAVATAR_API_KEY || !env.OPENAI_API_KEY) return res.status(503).json({ error: 'Live video is not configured. You can continue by text.' });
+    if (!availableVideo(env, req.workspace.portrait)) return res.status(503).json({ error: 'Live video is not configured. You can continue by text.' });
     v.starting = true;
-    try { v.video = { ...await createLiveAvatar(env, req.workspace.portrait), expires: Date.now() + 5 * 60_000 }; res.json(v.video.client); }
+    try {
+      v.video = { ...await createLiveAvatar(env, req.workspace.portrait), expires: Date.now() + 5 * 60_000 };
+      if (!v.lastReply) v.lastReply = `Hi! I'm ${req.workspace.name}, the AI assistant for ${req.workspace.company}. How can I help?`;
+      res.json(v.video.client);
+    }
     catch { res.status(502).json({ error: 'Video is temporarily unavailable. You can continue by text.' }); }
     finally { v.starting = false; }
   });
@@ -216,6 +221,12 @@ export function mountWorkspaces(app, env, file) {
     const reply = v.lastReply; v.lastReply = null;
     try { res.type('application/octet-stream').send(await speechAudio(env, reply, req.workspace.voice)); }
     catch { res.status(502).json({ error: 'Speech temporarily unavailable.' }); }
+  });
+  app.post('/api/public/:id/transcribe', gate('transcription', 30), requireVisitor, express.raw({ type: ['audio/*'], limit: '3mb' }), async (req, res) => {
+    if (!env.OPENAI_API_KEY) return res.status(503).json({ error: 'Recorded voice transcription is not configured.' });
+    if (!Buffer.isBuffer(req.body) || req.body.length < 100) return res.status(400).json({ error: 'Record a short message first.' });
+    try { const text = await transcribeAudio(env, req.body, req.get('Content-Type') || '', req.workspace.language); res.json({ text }); }
+    catch { res.status(502).json({ error: 'Voice transcription failed. Please try again or type your question.' }); }
   });
   app.delete('/api/public/:id/video', requireVisitor, async (req, res) => {
     const video = req.visitor.video; req.visitor.video = null;

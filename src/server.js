@@ -21,6 +21,7 @@ export function createApp({ env = process.env, dbFile = env.DB_FILE ?? path.join
   app.use(express.json({ limit: '2mb' }));
   app.use((req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization'); res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS'); req.method === 'OPTIONS' ? res.sendStatus(204) : next(); });
   app.use(express.static(path.join(__dirname, '../public')));
+  app.use('/vendor/livekit', express.static(path.join(__dirname, '../node_modules/livekit-client/dist')));
   mountWorkspaces(app, env, dbFile ? `${dbFile}.workspaces` : null);
 
   const requireAdmin = (req, res, next) => {
