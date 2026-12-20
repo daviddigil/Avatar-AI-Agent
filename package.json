@@ -2,9 +2,9 @@
   "name": "chatcartpro-avatar-agent",
   "version": "1.0.0",
   "description": "ChatCartPro multilingual avatar AI shopping agent",
-  "main": "src/server.js",
+  "main": "src/start.js",
   "scripts": {
-    "start": "node src/server.js",
+    "start": "node src/start.js",
     "test": "node --test test/*.test.js",
     "e2e": "node test/e2e.mjs"
   },
