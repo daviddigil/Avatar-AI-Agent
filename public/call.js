@@ -1,7 +1,7 @@
 import { speechLang, speak } from './avatar.js';
 const $ = s => document.querySelector(s), agent = new URLSearchParams(location.search).get('agent') || 'demo';
 const root = `/api/public/${encodeURIComponent(agent)}`;
-let profile, token, room, socket, heartbeat, pending, videoEnabled = false, speaking = false, voice = false, recorder, media, busy = false, speechEpoch = 0, browserMic = false;
+let profile, token, room, socket, simli, heartbeat, pending, videoEnabled = false, speaking = false, voice = false, recorder, media, busy = false, speechEpoch = 0, browserMic = false;
 if (window.top !== window.self) document.body.classList.add('embedded');
 const status = message => { $('#status').textContent = message; };
 async function request(path, method = 'GET', body) {
@@ -25,11 +25,30 @@ async function init() {
   } catch(e) { status(e.message); $('#composer').querySelector('button').disabled = true; $('#startVideo').disabled = true; }
 }
 function command(type, extra = {}) { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type, ...extra })); }
-function interrupt() { speechEpoch++; if (speaking || videoEnabled) command('agent.interrupt'); speaking = false; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+function interrupt() { speechEpoch++; simli?.ClearBuffer(); if (speaking || videoEnabled) command('agent.interrupt'); speaking = false; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
 async function startVideo() {
   $('#startVideo').disabled = true; status('Connecting to live video…');
   try {
     const session = await (await request('/video', 'POST', {})).json();
+    if (session.provider === 'simli') {
+      const { SimliClient, LogLevel } = await import('/vendor/simli/client.mjs');
+      const video = document.createElement('video'), audio = document.createElement('audio');
+      video.autoplay = audio.autoplay = true; video.playsInline = true;
+      $('#stage').append(video, audio);
+      const client = new SimliClient(session.token, video, audio, null, LogLevel.ERROR);
+      simli = client;
+      client.on('stop', () => { if (videoEnabled && simli === client) { status('Live video disconnected. Continue by text.'); void stopVideo(); } });
+      client.on('speaking', () => { speaking = true; });
+      client.on('silent', () => { speaking = false; });
+      let timer;
+      try { await Promise.race([client.start(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Simli connection timed out')), 35_000); })]); }
+      finally { clearTimeout(timer); }
+      videoEnabled = true; $('#mode').textContent = session.preset ? 'Simli · preset preview' : 'Live video · Simli';
+      $('#stopVideo').hidden = false; $('#startVideo').hidden = true; status('Live video connected.');
+      await audio.play().catch(() => { $('#enableSound').hidden = false; });
+      if (!busy) await videoSpeak().catch(() => status('Live video connected. Voice is temporarily unavailable.'));
+      return;
+    }
     const sdk = await import('/vendor/livekit/livekit-client.esm.mjs'); room = new sdk.Room();
     let videoArrived;
     const videoTrack = new Promise(resolve => { videoArrived = resolve; });
@@ -55,6 +74,7 @@ async function startVideo() {
 async function stopVideo() {
   speechEpoch++; videoEnabled = false; speaking = false; clearInterval(heartbeat); socket?.close(); socket = null;
   const stopping = token ? fetch(root + '/video', { method: 'DELETE', headers: { Authorization: `Bearer ${token}` }, keepalive: true }).catch(() => {}) : Promise.resolve();
+  if (simli) { const current = simli; simli = null; await current.stop().catch(() => {}); }
   if (room) { const current = room; room = null; await current.disconnect(); }
   $('#stage').querySelectorAll('video,audio').forEach(el => el.remove()); $('#mode').textContent = 'AI assistant'; $('#stopVideo').hidden = true; $('#enableSound').hidden = true; $('#startVideo').hidden = false; $('#startVideo').disabled = !profile?.videoReady;
   await stopping;
@@ -63,6 +83,7 @@ async function videoSpeak() {
   const epoch = speechEpoch;
   const audio = new Uint8Array(await (await request('/speech','POST',{})).arrayBuffer());
   if (!videoEnabled || epoch !== speechEpoch) return; speaking = true; const event_id = crypto.randomUUID();
+  if (simli) { for (let offset = 0; offset < audio.length; offset += 6000) simli.sendAudioData(audio.subarray(offset, offset + 6000)); return; }
   for (let offset = 0; offset < audio.length; offset += 48000) {
     const bytes = audio.subarray(offset, offset + 48000); let binary = ''; for (const byte of bytes) binary += String.fromCharCode(byte);
     command('agent.speak', { event_id, audio: btoa(binary) });
@@ -81,7 +102,7 @@ async function say(text) {
 $('#composer').onsubmit = e => { e.preventDefault(); void say(e.target.elements.message.value); };
 $('#quickPrompts').onclick = event => { const button = event.target.closest('[data-prompt]'); if (button) void say(button.dataset.prompt); };
 $('#startVideo').onclick = startVideo; $('#stopVideo').onclick = () => { void stopVideo(); status('Video ended. You can continue by text.'); };
-$('#enableSound').onclick = async () => { try { await room?.startAudio(); $('#enableSound').hidden = true; } catch { status('Enable sound in your browser and retry.'); } };
+$('#enableSound').onclick = async () => { try { if (simli) await $('#stage audio')?.play(); else await room?.startAudio(); $('#enableSound').hidden = true; } catch { status('Enable sound in your browser and retry.'); } };
 $('#voiceToggle').onclick = e => { voice = !voice; e.target.setAttribute('aria-pressed', String(voice)); e.target.textContent = voice ? 'Voice on' : 'Voice off'; if (!voice && 'speechSynthesis' in window) speechSynthesis.cancel(); };
 function microphoneState(active) { $('#mic').setAttribute('aria-pressed', String(active)); $('#mic').textContent = active ? '■ Finish recording' : '🎙 Speak'; }
 async function recordVoice() {
@@ -122,5 +143,5 @@ $('#reviewOrder').onclick = () => { if (!pending) return; $('#quote').textConten
 $('#closeOrder').onclick = () => $('#orderDialog').close();
 $('#orderForm').onsubmit = async e => { e.preventDefault(); const form = e.target, button = form.querySelector('button'); button.disabled = true; try { const body = Object.fromEntries(new FormData(form)); const result = await (await request('/checkout','POST',{...body,id:pending.id,confirm:form.elements.confirm.checked})).json(); pending = null; $('#reviewOrder').hidden = true; $('#orderDialog').close(); add('assistant', `${result.demo ? 'Demo order' : 'Order'} ${result.id}: ${result.status}.`); if (result.checkoutUrl && /^https:\/\//i.test(result.checkoutUrl)) { const link = document.createElement('a'); link.href = result.checkoutUrl; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Open secure checkout ↗'; $('#log').append(link); } } catch(error) { $('#orderStatus').textContent = error.message; } finally { button.disabled = false; } };
 $('#leadForm').onsubmit = async e => { e.preventDefault(); const form = e.target, body = Object.fromEntries(new FormData(form)); body.consent = form.elements.consent.checked; try { const result = await (await request('/lead','POST',body)).json(); $('#leadStatus').textContent = result.demo ? 'Demo request received. No actual lead was sent.' : 'Your request was recorded for the team.'; form.querySelector('button').disabled = true; } catch(error) { $('#leadStatus').textContent = error.message; } };
-window.addEventListener('pagehide', () => { if (videoEnabled && token) fetch(root + '/video', { method: 'DELETE', headers: { Authorization: `Bearer ${token}` }, keepalive: true }).catch(() => {}); socket?.close(); });
+window.addEventListener('pagehide', () => { if (videoEnabled && token) fetch(root + '/video', { method: 'DELETE', headers: { Authorization: `Bearer ${token}` }, keepalive: true }).catch(() => {}); socket?.close(); void simli?.stop().catch(() => {}); });
 void init();

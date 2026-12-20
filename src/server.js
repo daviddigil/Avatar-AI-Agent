@@ -9,6 +9,7 @@ import { LANGS } from './i18n.js';
 import { llmConfig } from './llm.js';
 import { heygenToken, openaiRealtimeToken, geminiLiveToken } from './realtime.js';
 import { mountWorkspaces } from './workspaces.js';
+import { build } from 'esbuild';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -26,6 +27,17 @@ export function createApp({ env = process.env, dbFile = env.DB_FILE ?? path.join
   });
   app.use(express.static(path.join(__dirname, '../public')));
   app.use('/vendor/livekit', express.static(path.join(__dirname, '../node_modules/livekit-client/dist')));
+  let simliBundle;
+  app.get('/vendor/simli/client.mjs', async (_, res) => {
+    if (!env.SIMLI_API_KEY) return res.sendStatus(404);
+    try {
+      simliBundle ||= build({
+        stdin: { contents: "export { SimliClient, LogLevel } from 'simli-client';", resolveDir: path.join(__dirname, '..') },
+        bundle: true, format: 'esm', platform: 'browser', write: false, minify: true,
+      }).then(result => result.outputFiles[0].text).catch(error => { simliBundle = null; throw error; });
+      res.type('application/javascript').send(await simliBundle);
+    } catch { res.sendStatus(503); }
+  });
   mountWorkspaces(app, env, dbFile ? `${dbFile}.workspaces` : null);
 
   const requireAdmin = (req, res, next) => {

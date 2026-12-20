@@ -20,8 +20,10 @@
   },
   "homepage": "https://github.com/daviddigil/Avatar-AI-Agent#readme",
   "dependencies": {
+    "esbuild": "0.28.2",
     "express": "^4.22.3",
     "livekit-client": "^2.26.3",
+    "simli-client": "3.2.0",
     "ws": "^8.23.4"
   },
   "devDependencies": {

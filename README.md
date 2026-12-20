@@ -14,6 +14,11 @@ For realistic live video, set `LIVEAVATAR_API_KEY` and `OPENAI_API_KEY` in the s
 
 The video path uses LiveAvatar LITE and WebRTC with OpenAI Realtime 24 kHz PCM speech. The default conversation model is `gpt-6-luna`, speech is `gpt-realtime-2.1-mini`, and microphone transcription uses `gpt-transcribe`. Text chat is available when video or speech is unconfigured. Browser speech recognition is the fallback when the OpenAI microphone pipeline is unavailable. The initial self-service storefront integration is Shopify; the legacy admin APIs also contain WooCommerce and custom store connectors. Human contact requests are recorded in the dashboard for team follow-up. Existing ChatCartPro shared account and knowledge integrations, self-hosted video and continuous full-duplex streaming are future work.
 
+### Simli cloud video (optional)
+
+Set SIMLI_API_KEY in the server environment. Once avatars are trained, set SIMLI_AVA_FACE_ID, SIMLI_MAYA_FACE_ID and SIMLI_ALEX_FACE_ID to their Simli face IDs. To test the cloud streaming pipeline with Simli's stock faces, set SIMLI_USE_PRESETS=true; the customer call page labels these as preset previews. Each configured Simli avatar uses the existing OpenAI audio and business conversation pipeline. Simli speech requires PCM16 mono at 16 kHz, so the application converts the existing 24 kHz speech output. Simli caps these sessions at five minutes with a one-minute idle limit.
+
+The existing LiveAvatar integration is used when a Simli face is not configured. Train a custom face through Simli's dashboard or its Trinity API; custom creations require available generation allowance. The avatar provider key never goes to the browser.
 ### Custom avatar training
 
 The `avatar-training/` directory holds single-person portrait sources. Use the account's allowed custom avatar slots, starting with a 720p training resolution unless 1080p training is included in your LiveAvatar plan. From the repository root, with credentials saved privately in `.env`:

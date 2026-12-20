@@ -5,6 +5,7 @@ import { createStore } from './stores/index.js';
 import { agentTurn } from './agent.js';
 import { createLiveAvatar, stopLiveAvatar, speechAudio, transcribeAudio, availableVideo, realtimeVoice } from './liveavatar.js';
 import express from 'express';
+import { createSimli, simliFace, simliPcm } from './simli.js';
 import { importWebsite } from './knowledge.js';
 
 const id = () => crypto.randomUUID();
@@ -40,10 +41,12 @@ function retrieve(knowledge, query) {
 export function mountWorkspaces(app, env, file) {
   const { data, save } = persist(file);
   const auth = new Map(), visitors = new Map(), limits = new Map(), stores = new Map();
+  const videoReady = portrait => Boolean(env.OPENAI_API_KEY && simliFace(env, portrait)) || availableVideo(env, portrait);
+  const stopVideo = video => video.provider === 'simli' ? Promise.resolve() : stopLiveAvatar(video.sessionId, env);
   const prune = () => {
     const now = Date.now();
     for (const [key, value] of auth) if (value.expires < now) auth.delete(key);
-    for (const [key, value] of visitors) if (value.expires < now || (value.video && value.video.expires < now)) { if (value.video) { void stopLiveAvatar(value.video.sessionId, env).catch(() => {}); value.video = null; } if (value.expires < now) visitors.delete(key); }
+    for (const [key, value] of visitors) if (value.expires < now || (value.video && value.video.expires < now)) { if (value.video) { void stopVideo(value.video).catch(() => {}); value.video = null; } if (value.expires < now) visitors.delete(key); }
     for (const [key, value] of limits) if (value.expires < now) limits.delete(key);
   };
   const cleanup = setInterval(prune, 60_000); cleanup.unref();
@@ -93,7 +96,7 @@ export function mountWorkspaces(app, env, file) {
   app.post('/api/account/logout', (req, res) => { auth.delete(digest(bearer(req))); res.json({ ok: true }); });
   app.get('/api/workspace', requireUser, (req, res) => {
     const w = req.workspace;
-    res.json({ ...view(w), instructions: w.instructions, knowledge: w.knowledge, leads: w.leads, conversations: w.conversations, storeType: w.store.type, videoReady: availableVideo(env, w.portrait) });
+    res.json({ ...view(w), instructions: w.instructions, knowledge: w.knowledge, leads: w.leads, conversations: w.conversations, storeType: w.store.type, videoReady: videoReady(w.portrait) });
   });
   app.put('/api/workspace', requireUser, (req, res) => {
     const w = req.workspace, b = req.body;
@@ -130,7 +133,7 @@ export function mountWorkspaces(app, env, file) {
 
   app.get('/api/public/:id', (req, res) => {
     const w = find(req.params.id); if (!w) return res.status(404).json({ error: 'Agent unavailable.' });
-    res.json({ ...view(w), videoReady: availableVideo(env, w.portrait), transcriptionReady: Boolean(env.OPENAI_API_KEY) });
+    res.json({ ...view(w), videoReady: videoReady(w.portrait), transcriptionReady: Boolean(env.OPENAI_API_KEY) });
   });
   app.post('/api/public/:id/session', gate('visitor', 15), (req, res) => {
     const w = find(req.params.id); if (!w) return res.status(404).json({ error: 'Agent unavailable.' });
@@ -205,21 +208,21 @@ export function mountWorkspaces(app, env, file) {
   app.post('/api/public/:id/video', gate('video', 5), requireVisitor, async (req, res) => {
     const v = req.visitor;
     if (v.video || v.starting || !limit(`video:${req.workspace.id}`, 20, 3600_000)) return res.status(429).json({ error: 'Video session limit reached. Text chat is available.' });
-    if (!availableVideo(env, req.workspace.portrait)) return res.status(503).json({ error: 'Live video is not configured. You can continue by text.' });
+    if (!videoReady(req.workspace.portrait)) return res.status(503).json({ error: 'Live video is not configured. You can continue by text.' });
     v.starting = true;
     try {
-      v.video = { ...await createLiveAvatar(env, req.workspace.portrait), expires: Date.now() + 5 * 60_000 };
+      v.video = { ...await (simliFace(env, req.workspace.portrait) ? createSimli(env, req.workspace.portrait) : createLiveAvatar(env, req.workspace.portrait)), expires: Date.now() + 5 * 60_000 };
       if (!v.lastReply) v.lastReply = `Hi! I'm ${req.workspace.name}, the AI assistant for ${req.workspace.company}. How can I help?`;
       res.json(v.video.client);
     }
-    catch (error) { console.warn('LiveAvatar session start:', error.message); res.status(502).json({ error: 'Video is temporarily unavailable. You can continue by text.' }); }
+    catch (error) { console.warn('Video session start:', error.message); res.status(502).json({ error: 'Video is temporarily unavailable. You can continue by text.' }); }
     finally { v.starting = false; }
   });
   app.post('/api/public/:id/speech', gate('speech', 45), requireVisitor, async (req, res) => {
     const v = req.visitor;
     if (!v.video || !v.lastReply) return res.status(400).json({ error: 'No speech is available.' });
     const reply = v.lastReply; v.lastReply = null;
-    try { res.type('application/octet-stream').send(await speechAudio(env, reply, req.workspace.voice)); }
+    try { const audio = await speechAudio(env, reply, req.workspace.voice); res.type('application/octet-stream').send(v.video.provider === 'simli' ? simliPcm(audio) : audio); }
     catch { res.status(502).json({ error: 'Speech temporarily unavailable.' }); }
   });
   app.post('/api/public/:id/transcribe', gate('transcription', 30), requireVisitor, express.raw({ type: ['audio/*'], limit: '3mb' }), async (req, res) => {
@@ -230,7 +233,7 @@ export function mountWorkspaces(app, env, file) {
   });
   app.delete('/api/public/:id/video', requireVisitor, async (req, res) => {
     const video = req.visitor.video; req.visitor.video = null;
-    if (video) await stopLiveAvatar(video.sessionId, env).catch(() => {});
+    if (video) await stopVideo(video).catch(() => {});
     res.json({ ok: true });
   });
 }
