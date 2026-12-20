@@ -7,7 +7,7 @@ A multilingual sales and customer support agent with a self-service avatar studi
 ## Customer application
 
 - `/dashboard.html` — register, configure an avatar, import a website page or text document, connect a Shopify catalog, publish and review leads/conversations.
-- `/call.html?agent=demo` — public sample-store conversation with product results and confirmed demo checkout.
+- `/agent.html?agent=demo` (also `/call.html?agent=demo`) — public sample-store conversation with product results, sandbox live video and confirmed demo checkout.
 - `/embed.js` — the dashboard provides an embed snippet for each published agent.
 
 For realistic live video, set `LIVEAVATAR_API_KEY` and `OPENAI_API_KEY` in the server environment. Start with `LIVEAVATAR_SANDBOX=true`. To enable a paid, trained avatar, set `LIVEAVATAR_SANDBOX=false` and `LIVEAVATAR_AVATAR_ID` or the portrait-specific `LIVEAVATAR_AVA_ID`, `LIVEAVATAR_MAYA_ID` and `LIVEAVATAR_ALEX_ID` values. The original marketing portraits require separate LiveAvatar training before their provider IDs can be used. Never enable a production avatar without validating the live session and provider limits.
@@ -34,7 +34,7 @@ For persistent deployment, configure a stable `DB_FILE` outside the application 
 ![chat](docs/screenshot-chat.png)
 
 ## Pages
-`/` landing page (industries, features, FAQ, live demo widget) · `/agent.html` full chat · `/admin.html` avatar studio · `/widget.js` embed script
+`/` current product landing page (industries, features, FAQ and modern demo link) · `/legacy-agent.html` legacy full chat · `/admin.html` legacy avatar studio · `/widget.js` legacy embed script. Existing `/agent.html?avatar=...` and `?provider=...` links continue to open the legacy agent.
 
 ### Legacy engine options
 | Engine | Face | Brain | Keys |

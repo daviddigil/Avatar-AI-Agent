@@ -20,6 +20,10 @@ export function createApp({ env = process.env, dbFile = env.DB_FILE ?? path.join
 
   app.use(express.json({ limit: '2mb' }));
   app.use((req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization'); res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS'); req.method === 'OPTIONS' ? res.sendStatus(204) : next(); });
+  app.get('/agent.html', (req, res) => {
+    const file = req.query.avatar || req.query.provider ? 'legacy-agent.html' : 'call.html';
+    res.sendFile(path.join(__dirname, '../public', file));
+  });
   app.use(express.static(path.join(__dirname, '../public')));
   app.use('/vendor/livekit', express.static(path.join(__dirname, '../node_modules/livekit-client/dist')));
   mountWorkspaces(app, env, dbFile ? `${dbFile}.workspaces` : null);
