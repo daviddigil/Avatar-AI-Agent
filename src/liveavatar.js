@@ -12,8 +12,13 @@ export function availableVideo(env, portrait = 'ava') {
 
 async function request(url, headers, body) {
   const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(20_000) });
-  if (!response.ok) throw new Error(`Provider request failed (${response.status})`);
-  return (await response.json()).data;
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || (payload.code !== undefined && ![100, 1000].includes(payload.code))) {
+    let detail = typeof payload.message === 'string' ? payload.message : '';
+    for (const value of Object.values(headers)) if (value) detail = detail.replaceAll(value, '[redacted]').replaceAll(value.replace(/^Bearer /, ''), '[redacted]');
+    throw new Error(`LiveAvatar ${url.endsWith('/token') ? 'token' : url.endsWith('/start') ? 'start' : 'stop'} request failed (${response.status})${detail ? `: ${detail.slice(0, 250)}` : ''}`);
+  }
+  return payload.data;
 }
 
 export async function createLiveAvatar(env, portrait) {

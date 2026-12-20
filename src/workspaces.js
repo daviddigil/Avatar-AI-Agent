@@ -212,7 +212,7 @@ export function mountWorkspaces(app, env, file) {
       if (!v.lastReply) v.lastReply = `Hi! I'm ${req.workspace.name}, the AI assistant for ${req.workspace.company}. How can I help?`;
       res.json(v.video.client);
     }
-    catch { res.status(502).json({ error: 'Video is temporarily unavailable. You can continue by text.' }); }
+    catch (error) { console.warn('LiveAvatar session start:', error.message); res.status(502).json({ error: 'Video is temporarily unavailable. You can continue by text.' }); }
     finally { v.starting = false; }
   });
   app.post('/api/public/:id/speech', gate('speech', 45), requireVisitor, async (req, res) => {

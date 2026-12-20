@@ -51,9 +51,11 @@ async function startVideo() {
   } catch(error) { await stopVideo(); status(error.message || 'Video unavailable'); }
 }
 async function stopVideo() {
-  speechEpoch++; videoEnabled = false; speaking = false; clearInterval(heartbeat); socket?.close(); socket = null; if (room) { const current = room; room = null; await current.disconnect(); }
+  speechEpoch++; videoEnabled = false; speaking = false; clearInterval(heartbeat); socket?.close(); socket = null;
+  const stopping = token ? fetch(root + '/video', { method: 'DELETE', headers: { Authorization: `Bearer ${token}` }, keepalive: true }).catch(() => {}) : Promise.resolve();
+  if (room) { const current = room; room = null; await current.disconnect(); }
   $('#stage').querySelectorAll('video,audio').forEach(el => el.remove()); $('#mode').textContent = 'AI assistant'; $('#stopVideo').hidden = true; $('#enableSound').hidden = true; $('#startVideo').hidden = false; $('#startVideo').disabled = !profile?.videoReady;
-  if (token) await request('/video', 'DELETE').catch(() => {});
+  await stopping;
 }
 async function videoSpeak() {
   const epoch = speechEpoch;
