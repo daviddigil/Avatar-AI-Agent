@@ -67,6 +67,9 @@ The super-admin console at /super-admin.html accepts an explicitly granted Studi
 ## Quick setup for clients (`/start.html`)
 New accounts land here: pick a face, add their own OpenAI key, paste one embed line. Each client's key powers their avatar's voice and answers and is stored encrypted; the platform's OpenAI/Gemini keys are only used for the public demo. `SIMLI_MAX_CONCURRENT` caps simultaneous calls across all clients. The developer API stays off unless `DEVELOPER_API_ENABLED=true`.
 
+## Run on Windows
+With Docker Desktop installed: `powershell -ExecutionPolicy Bypass -File .\run-local.ps1`. It starts Docker, creates `.env` if needed, builds, runs and opens the setup page.
+
 ## Pages
 `/` current product landing page (industries, features, FAQ and modern demo link) · `/legacy-agent.html` legacy full chat · `/admin.html` legacy avatar studio · `/widget.js` legacy embed script. Existing `/agent.html?avatar=...` and `?provider=...` links continue to open the legacy agent.
 
