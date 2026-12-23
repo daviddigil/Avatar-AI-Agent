@@ -86,6 +86,13 @@ async function loadBilling(){
   $('#usedMinutes').textContent=u.used;$('#remainingMinutes').textContent=u.remaining;$('#usageBar').max=u.limit;$('#usageBar').value=u.used;
   $('#billingStatus').textContent=b.billingEnabled?(b.subscription?'Subscription '+b.subscription.status:'Choose a subscription to activate your paid allowance.'):'Subscription checkout is awaiting payment configuration.';
   $('#billingPortal').disabled=!b.billingEnabled||!b.subscription;
+  const g=b.payAsYouGo, pf=$('#paygForm');pf.hidden=!g?.available;
+  if(g?.available){
+    const money=(g.ratePerMinute/100).toLocaleString(undefined,{style:'currency',currency:g.currency.toUpperCase()});
+    $('#paygText').textContent=g.enabled?'On. Minutes beyond your plan cost '+money+' each, up to '+g.capMinutes+' extra minutes this month ('+u.overage.used+' used).':'Off. When your included minutes run out, video stops and text chat continues. Turn this on to keep going and pay per extra minute.';
+    pf.elements.cap.value=g.capMinutes||pf.elements.cap.value;$('#paygCost').textContent='Worst case this month: '+(g.ratePerMinute*pf.elements.cap.value/100).toLocaleString(undefined,{style:'currency',currency:g.currency.toUpperCase()})+' on top of your plan.';
+    $('#paygOn').textContent=g.enabled?'Update cap':'Enable pay-as-you-go';$('#paygOff').hidden=!g.enabled;
+  }
     document.querySelectorAll('.plan-form').forEach(form=>{
     const currencies=b.availablePrices?.[form.dataset.plan]||[];
     for(const option of form.elements.currency.options)option.disabled=b.billingEnabled&&!currencies.includes(option.value);
@@ -94,6 +101,8 @@ async function loadBilling(){
   });
 }
 document.querySelectorAll('.plan-form').forEach(form=>form.onsubmit=async e=>{e.preventDefault();try{const r=await api('/api/billing/checkout','POST',{plan:form.dataset.plan,currency:form.elements.currency.value});location.href=r.url;}catch(err){status(err.message);}});
+$('#paygForm').onsubmit=async e=>{e.preventDefault();try{await api('/api/billing/overage','POST',{enabled:true,capMinutes:Number($('#paygForm').elements.cap.value)});await loadBilling();status('Pay-as-you-go saved.');}catch(err){status(err.message);}};
+$('#paygOff').onclick=async()=>{try{await api('/api/billing/overage','POST',{enabled:false});await loadBilling();status('Pay-as-you-go turned off.');}catch(err){status(err.message);}};
 $('#billingPortal').onclick=async()=>{try{const r=await api('/api/billing/portal','POST',{});location.href=r.url;}catch(e){status(e.message);}};
 async function loadCustom(){
   const c=await api('/api/workspace/custom-avatar');$('#customStatus').textContent=c.faceReady?'Your custom face is active.':c.limit?'Create a custom face from an authorized portrait.':'Custom face generation is included in the Custom plan.';

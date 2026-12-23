@@ -54,7 +54,9 @@ test('multi-agent SaaS isolates accounts, applies plans and reserves shared vide
     await call('/api/public/'+agent.id+'/video','DELETE',null,visitor);
     await call('/api/public/'+a.workspace+'/video','DELETE',null,primary);
     assert.equal((await call('/api/super-admin/tenants/'+a.workspace,'PATCH',{plan:'trial'},env.SUPER_ADMIN_TOKEN)).status,200);
-    assert.equal((await call('/api/public/'+a.workspace+'/video','POST',{},primary)).status,402);
+    // exact minutes: both calls were stopped by the visitor right away, so each counts 1 minute, not the 5 reserved
+    assert.equal((await call('/api/billing','GET',null,a.token)).data.usage.used,2);
+    assert.equal((await call('/api/public/'+a.workspace+'/video','POST',{},primary)).status,200);
     assert.equal((await call('/api/super-admin/tenants/'+a.workspace,'PATCH',{suspended:true},env.SUPER_ADMIN_TOKEN)).status,200);
     assert.equal((await call('/api/public/'+agent.id)).status,404);
     assert.equal((await call('/api/workspace','GET',null,a.token)).status,403);

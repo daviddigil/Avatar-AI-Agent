@@ -53,16 +53,28 @@ export function mountWorkspaces(app, env, file) {
   const auth = new Map(), visitors = new Map(), limits = new Map(), stores = new Map();
   const videoReady = w => Boolean(videoConfigured(w) && budget(w).remaining > 0);
   const stopVideo = video => video.provider === 'simli' ? Promise.resolve() : stopLiveAvatar(video.sessionId, env);
-  const finishVideo=async video=>{
+  // Exact minutes: LiveAvatar is stopped server-side, so elapsed time is trusted. Simli can only be stopped by the browser,
+  // so elapsed time is used when the visitor ended the call (clientStopped); a call that just times out keeps its full reservation.
+  const finishVideo=async(video,{clientStopped=false}={})=>{
     clearTimeout(video.timer);
     const record=data.usage.find(x=>x.id===video.usageId);
     try {
       await stopVideo(video);
       if(record){
-        if(video.provider!=='simli') record.minutes=Math.min(record.minutes,Math.max(1,Math.ceil((Date.now()-video.startedAt)/60_000)));
-        record.status='ended';save();
+        if(video.provider!=='simli'||clientStopped) record.minutes=Math.min(record.minutes,Math.max(1,Math.ceil((Date.now()-video.startedAt)/60_000)));
+        record.status='ended';
+        markOverage(record);
+        save();void billing?.flushOverage();
       }
     }catch{if(record){record.status='expired';save();}}
+  };
+  // Minutes of this session beyond the plan's included allowance (earlier sessions in the period fill the allowance first).
+  const markOverage=record=>{
+    const tenant=data.tenants.find(t=>t.id===record.tenant);
+    if(!tenant||!tenant.overage?.enabled||record.overage)return;
+    const before=data.usage.filter(x=>x.tenant===record.tenant&&x.period===record.period&&x.id!==record.id&&x.createdAt<=record.createdAt).reduce((n,x)=>n+x.minutes,0);
+    const minutes=Math.max(0,Math.min(record.minutes,before+record.minutes-planFor(tenant).minutes));
+    if(minutes>0)record.overage={minutes,reported:false};
   };
   const prune = () => {
     const now = Date.now();
@@ -116,7 +128,7 @@ export function mountWorkspaces(app, env, file) {
     next();
   };
 
-  mountBilling(app,env,data,save,requireUser);
+  const billing=mountBilling(app,env,data,save,requireUser);
   mountAvatarTraining(app,env,data,save,requireUser);
   mountSuperAdmin(app,env,data,save,requireUser,token=>{
     const session=auth.get(digest(token));
@@ -291,7 +303,7 @@ export function mountWorkspaces(app, env, file) {
   });
   app.delete('/api/public/:id/video', requireVisitor, async (req, res) => {
     const video = req.visitor.video; req.visitor.video = null;
-    if (video) await finishVideo(video);
+    if (video) await finishVideo(video,{clientStopped:true});
     res.json({ ok: true });
   });
 }

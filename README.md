@@ -42,6 +42,18 @@ Trial: 10 video minutes, one avatar, one store. Standard: 1,000 minutes, three a
 
 Studio supports one-click Shopify authorization and WooCommerce application authorization, as well as existing merchant API credentials. For Shopify create an app in the Dev Dashboard, set SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET, and allow the exact redirect https://avatar.chatcartpro.com/api/commerce/shopify/callback. The app requests product, inventory, draft-order and order access. The connector exchanges for expiring offline credentials and refreshes them automatically. WooCommerce approval redirects to the merchant site and delivers the API keys through the HTTPS callback. Each store connection belongs to one tenant; each avatar is assigned to one connected store. Checkout revalidates products and pricing and sends shoppers to the merchant's payment page.
 
+### Pay-as-you-go minutes (overage)
+Clients on a paid plan can opt in (Dashboard → Plan & billing) to keep using video after their included minutes run out. They set a monthly cap of extra minutes, and extra minutes are billed on the next Stripe invoice. Without opt-in, video stops at the allowance and text chat continues.
+
+Stripe setup, once per currency:
+1. Create a **Billing Meter** with event name `chatcartpro_overage_minutes` (or set `STRIPE_METER_EVENT_NAME`), aggregation `sum`.
+2. Create a **metered recurring monthly price** on that meter. The unit amount must equal the per-minute rate: defaults are 4 cents, 15 fils and 350 paise, or set `OVERAGE_RATE_USD` / `OVERAGE_RATE_AED` / `OVERAGE_RATE_INR` in minor units.
+3. Put the price IDs in `STRIPE_PRICE_OVERAGE_USD`, `STRIPE_PRICE_OVERAGE_AED` and `STRIPE_PRICE_OVERAGE_INR`.
+
+The server checks the Stripe price (active, currency, unit amount, metered) before it lets a client opt in, then attaches it to their subscription. When a call ends, any minutes beyond the plan are sent to the meter once (idempotent per call, retried every minute if Stripe is unreachable). Set the rate from your Simli and OpenAI cost per minute plus margin.
+
+Minutes are counted exactly: a call ended by the visitor counts its real duration, rounded up to the minute. A call that is only closed by the timeout keeps its full reserved time (up to 5 minutes), because Simli's stream cannot be stopped from the server.
+
 ### Subscription billing and super admin
 
 Use a restricted Stripe API key (STRIPE_SECRET_KEY) and create two separate subscription products with recurring monthly prices in USD, AED and INR. Put the price IDs in STRIPE_PRICE_STANDARD_USD/AED/INR and STRIPE_PRICE_CUSTOM_USD/AED/INR. Set STRIPE_WEBHOOK_SECRET for an endpoint at https://avatar.chatcartpro.com/api/billing/webhook. Subscribe to checkout.session.completed, checkout.session.async_payment_succeeded, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, invoice.paid, invoice.payment_failed, charge.refunded, charge.dispute.created and radar.early_fraud_warning.created. The server verifies the webhook signature and maps subscriptions to stored Stripe customer IDs. Enable Stripe Customer Portal for subscription management. Configure tax registrations and collection in Stripe before charging customers where required.
