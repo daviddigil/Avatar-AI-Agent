@@ -12,7 +12,7 @@ const step = async (name, fn) => { await fn(); console.log('✓', name); };
 
 try {
   await step('chat page loads with avatar', async () => {
-    await page.goto(base + '/agent.html');
+    await page.goto(base + '/legacy-agent.html');
     await page.waitForSelector('#avatar svg');
     await page.uncheck('#voiceOn');
     await page.selectOption('#provider', 'selfhosted');
@@ -68,14 +68,20 @@ try {
     await w.waitForSelector('.talk', { state: 'visible' });
     await ctx.close();
   });
-  await step('landing page: industries tabs + "Talk to Ava" opens call widget', async () => {
+  await step('landing page: industry tabs, FAQ and modern interactive agent', async () => {
     await page.goto(base + '/');
     await page.waitForSelector('h1');
     await page.click('#tabs >> text=Electronics');
     await page.locator('#indChat', { hasText: 'Bluetooth' }).waitFor();
+    await page.locator('#faq summary').first().click();
+    assert.equal(await page.locator('#faq details').first().getAttribute('open'), '');
     await page.screenshot({ path: 'docs/landing.png', fullPage: true });
     await page.click('#tryBtn');
-    await page.locator('.talk').waitFor();
+    await page.waitForURL('**/agent.html?agent=demo');
+    await page.locator('#log .message').first().waitFor();
+    await page.click('[data-prompt="Show me headphones"]');
+    await page.locator('#log .message:not(.user)', { hasText: 'Headphones' }).waitFor();
+    assert.equal(await page.locator('#startVideo').isDisabled(), true);
   });
   assert.deepEqual(errors, []);
   console.log('\nE2E PASSED');

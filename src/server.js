@@ -8,6 +8,8 @@ import { createDb } from './db.js';
 import { LANGS } from './i18n.js';
 import { llmConfig } from './llm.js';
 import { heygenToken, openaiRealtimeToken, geminiLiveToken } from './realtime.js';
+import { mountWorkspaces } from './workspaces.js';
+import { build } from 'esbuild';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -17,12 +19,30 @@ export function createApp({ env = process.env, dbFile = env.DB_FILE ?? path.join
   let store = createStore(db.getStoreConfig());
   const sessions = new Map();
 
+  app.use('/api/billing/webhook', express.raw({type:'application/json',limit:'1mb'}));
   app.use(express.json({ limit: '2mb' }));
-  app.use((req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization'); req.method === 'OPTIONS' ? res.sendStatus(204) : next(); });
+  app.use((req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Agent-ID'); res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS'); req.method === 'OPTIONS' ? res.sendStatus(204) : next(); });
+  app.get('/agent.html', (req, res) => {
+    const file = req.query.avatar || req.query.provider ? 'legacy-agent.html' : 'call.html';
+    res.sendFile(path.join(__dirname, '../public', file));
+  });
   app.use(express.static(path.join(__dirname, '../public')));
+  app.use('/vendor/livekit', express.static(path.join(__dirname, '../node_modules/livekit-client/dist')));
+  let simliBundle;
+  app.get('/vendor/simli/client.mjs', async (_, res) => {
+    if (!env.SIMLI_API_KEY) return res.sendStatus(404);
+    try {
+      simliBundle ||= build({
+        stdin: { contents: "export { SimliClient, LogLevel } from 'simli-client';", resolveDir: path.join(__dirname, '..') },
+        bundle: true, format: 'esm', platform: 'browser', write: false, minify: true,
+      }).then(result => result.outputFiles[0].text).catch(error => { simliBundle = null; throw error; });
+      res.type('application/javascript').send(await simliBundle);
+    } catch { res.sendStatus(503); }
+  });
+  mountWorkspaces(app, env, dbFile ? `${dbFile}.workspaces` : null);
 
   const requireAdmin = (req, res, next) => {
-    if (!env.ADMIN_TOKEN || req.get('Authorization') === `Bearer ${env.ADMIN_TOKEN}`) return next();
+    if ((!env.ADMIN_TOKEN && env.NODE_ENV !== 'production') || (env.ADMIN_TOKEN && req.get('Authorization') === `Bearer ${env.ADMIN_TOKEN}`)) return next();
     res.status(401).json({ error: 'admin token required' });
   };
 
@@ -72,9 +92,10 @@ export function createApp({ env = process.env, dbFile = env.DB_FILE ?? path.join
   });
 
   // Realtime session tokens (browser connects directly to vendor with a short-lived token)
-  app.post('/api/realtime/heygen', async (_, res) => res.json(await heygenToken(env)));
-  app.post('/api/realtime/openai', async (req, res) => res.json(await openaiRealtimeToken(env, req.body)));
-  app.post('/api/realtime/google', async (_, res) => res.json(await geminiLiveToken(env)));
+  const legacyRealtime = (req, res, next) => env.NODE_ENV === 'production' ? requireAdmin(req, res, next) : next();
+  app.post('/api/realtime/heygen', legacyRealtime, async (_, res) => res.json(await heygenToken(env)));
+  app.post('/api/realtime/openai', legacyRealtime, async (req, res) => res.json(await openaiRealtimeToken(env, req.body)));
+  app.post('/api/realtime/google', legacyRealtime, async (_, res) => res.json(await geminiLiveToken(env)));
 
   return app;
 }
