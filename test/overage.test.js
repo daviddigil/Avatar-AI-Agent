@@ -82,6 +82,7 @@ test('end to end: opt-in, cap, usage reaches Stripe meter exactly once', async (
     const c2 = async (route, method = 'GET', body, token) => { const r = await originalFetch(b2 + route, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }); return { status: r.status, data: await r.json() }; };
     const token = (await c2('/api/account/login', 'POST', { email: 'o@example.test', password: 'example-password' })).data.token;
     await c2('/api/workspace', 'PUT', { published: true }, token);
+    await c2('/api/workspace/ai-key', 'PUT', { key: 'sk-test-clientkey-1234567890' }, token);
     const visitor = (await c2('/api/public/' + tenant.id + '/session', 'POST', {})).data.token;
 
     // included minutes exhausted, pay-as-you-go off -> video blocked

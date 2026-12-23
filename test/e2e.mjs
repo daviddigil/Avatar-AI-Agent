@@ -83,6 +83,26 @@ try {
     await page.locator('#log .message:not(.user)', { hasText: 'Headphones' }).waitFor();
     assert.equal(await page.locator('#startVideo').isDisabled(), true);
   });
+  await step('quick setup: sign up, pick face, save key, get embed code', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1000, height: 1100 } });
+    const s = await ctx.newPage(); s.on('pageerror', e => errors.push(e.message));
+    await s.goto(base + '/start.html');
+    await s.fill('#auth [name=company]', 'Test Shop'); await s.fill('#auth [name=email]', 'shop@example.test'); await s.fill('#auth [name=password]', 'example-password');
+    await s.click('#authSubmit');
+    await s.click('[data-face=maya]'); await s.click('#faceForm > button');
+    await s.locator('#status', { hasText: 'Face saved' }).waitFor();
+    await s.fill('#keyForm [name=key]', 'sk-test-clientkey-1234567890'); await s.click('#keyForm button');
+    await s.locator('#keyState', { hasText: '7890' }).waitFor();
+    await s.click('#publish'); await s.locator('#preview').waitFor();
+    assert.match(await s.inputValue('#embed'), /embed\.js" data-agent=/);
+    assert.equal(await s.locator('#developer').isVisible(), false);
+    await s.screenshot({ path: 'docs/start.png', fullPage: true });
+    for (const route of ['/', '/start.html', '/call.html?agent=demo', '/dashboard.html']) {
+      await s.goto(base + route);
+      assert.doesNotMatch(await s.content(), /simli|liveavatar/i, route);
+    }
+    await ctx.close();
+  });
   assert.deepEqual(errors, []);
   console.log('\nE2E PASSED');
 } catch (e) { console.error('E2E FAILED:', e.message, errors); process.exitCode = 1; }

@@ -33,19 +33,19 @@ async function startVideo() {
     clearTimeout(sessionTimer);
     if(session.sessionSeconds) sessionTimer=setTimeout(()=>{void stopVideo(); status('Video session ended. Start a new session or continue by text.');},session.sessionSeconds*1000);
     if (session.provider === 'simli') {
-      const { SimliClient, LogLevel } = await import('/vendor/simli/client.mjs');
+      const { AvatarClient, LogLevel } = await import('/vendor/avatar/client.mjs');
       const video = document.createElement('video'), audio = document.createElement('audio');
       video.autoplay = audio.autoplay = true; video.playsInline = true;
       $('#stage').append(video, audio);
-      const client = new SimliClient(session.token, video, audio, null, LogLevel.ERROR);
+      const client = new AvatarClient(session.token, video, audio, null, LogLevel.ERROR);
       simli = client;
       client.on('stop', () => { if (videoEnabled && simli === client) { status('Live video disconnected. Continue by text.'); void stopVideo(); } });
       client.on('speaking', () => { speaking = true; });
       client.on('silent', () => { speaking = false; });
       let timer;
-      try { await Promise.race([client.start(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Simli connection timed out')), 35_000); })]); }
+      try { await Promise.race([client.start(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Video connection timed out')), 35_000); })]); }
       finally { clearTimeout(timer); }
-      videoEnabled = true; $('#mode').textContent = session.preset ? 'Simli · preset preview' : 'Live video · Simli';
+      videoEnabled = true; $('#mode').textContent = 'Live video';
       $('#stopVideo').hidden = false; $('#startVideo').hidden = true; status('Live video connected.');
       await audio.play().catch(() => { $('#enableSound').hidden = false; });
       if (!busy) await videoSpeak().catch(() => status('Live video connected. Voice is temporarily unavailable.'));

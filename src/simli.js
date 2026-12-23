@@ -1,5 +1,6 @@
+import { FACES } from './faces.js';
 const BASE = 'https://api.simli.ai';
-const PRESETS = { ava: '14c60d62-6ebf-424d-b626-1f4f91c33b04', maya: 'f735e62c-dce7-4c0b-8e85-1c7e21774c45', alex: 'a36d66df-a23d-4569-996b-d0e990019857' };
+const PRESETS = Object.fromEntries(Object.entries(FACES).map(([key, face]) => [key, face.id]));
 
 export function simliFace(env, portrait) {
   if (!env.SIMLI_API_KEY || !Object.hasOwn(PRESETS, portrait)) return null;
@@ -9,16 +10,16 @@ export function simliFace(env, portrait) {
 
 export async function createSimli(env, portrait, maxSessionLength=300) {
   const face = simliFace(env, portrait);
-  if (!face) throw new Error('Simli face is not configured');
+  if (!face) throw new Error('Video face is not configured');
   const response = await fetch(BASE + '/compose/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-simli-api-key': env.SIMLI_API_KEY },
     body: JSON.stringify({ faceId: face.id, maxSessionLength, maxIdleTime: 60, handleSilence: true, audioInputFormat: 'pcm16' }),
     signal: AbortSignal.timeout(15000)
   });
-  if (!response.ok) throw new Error('Simli session token failed (' + response.status + ')');
+  if (!response.ok) throw new Error('Video session token failed (' + response.status + ')');
   const { session_token } = await response.json();
-  if (!session_token) throw new Error('Simli did not return a session token');
+  if (!session_token) throw new Error('Video provider did not return a session token');
   return { provider: 'simli', client: { provider: 'simli', token: session_token, preset: face.preset } };
 }
 

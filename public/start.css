@@ -1,0 +1,5 @@
+.start-nav{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:16px 24px}
+.start{max-width:760px;margin:0 auto;padding:24px 16px 64px}.start h1{font-size:clamp(30px,5vw,48px);margin:14px 0 8px}
+.lead{opacity:.75}.step{margin-top:20px}.step h2 i{font-style:normal;opacity:.5;margin-right:12px;font-family:ui-monospace,monospace}
+.faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-bottom:14px}
+.start textarea{width:100%;font-family:ui-monospace,monospace;font-size:13px}

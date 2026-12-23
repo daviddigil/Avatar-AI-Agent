@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { plans, allowance } from './plans.js';
 import { bootstrapHash } from './admin-bootstrap.js';
 
-export function mountSuperAdmin(app,env,data,save,requireUser,findUserByToken) {
+export function mountSuperAdmin(app,env,data,save,requireUser,findUserByToken,capacity) {
   const allowed=env.SUPER_ADMIN_TOKEN||env.ADMIN_TOKEN;
   const auth=(req,res,next)=>{
     const supplied=String(req.get('Authorization')||'').replace(/^Bearer /,'');
@@ -29,7 +29,7 @@ export function mountSuperAdmin(app,env,data,save,requireUser,findUserByToken) {
       const currency=customer.billing.currency;
       if(Object.hasOwn(revenue,currency))revenue[currency]+=(plans[customer.plan]?.prices[currency]||0)/100;
     }
-    res.json({customers,revenue});
+    res.json({customers,revenue,capacity:capacity?.()});
   });
   app.get('/api/super-admin/tenants/:id/agents',auth,(req,res)=>{
     const agents=data.workspaces.filter(w=>w.tenant===req.params.id&&!w.archived).map(w=>({id:w.id,name:w.name,portrait:w.portrait,published:w.published,storeId:w.storeId||null,conversations:w.conversations.length,leads:w.leads.length}));

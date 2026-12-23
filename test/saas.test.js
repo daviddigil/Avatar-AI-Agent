@@ -44,6 +44,12 @@ test('multi-agent SaaS isolates accounts, applies plans and reserves shared vide
     assert.equal((await call('/api/workspace','GET',null,a.token)).data.storeId,null);
     await call('/api/workspace','PUT',{published:true,name:'Second',portrait:'maya'},a.token,agent.id);
     await call('/api/workspace','PUT',{published:true},a.token);
+    assert.equal((await call('/api/public/'+agent.id)).data.videoReady,false,'the platform OpenAI key is never used for a client');
+    assert.equal((await call('/api/workspace/ai-key','PUT',{key:'nope'},a.token)).status,400);
+    assert.deepEqual((await call('/api/workspace/ai-key','PUT',{key:'sk-test-clientkey-1234567890'},a.token)).data,{set:true,ends:'7890'});
+    assert.equal(JSON.stringify((await call('/api/workspace','GET',null,a.token)).data).includes('clientkey'),false);
+    assert.equal((await call('/api/public/'+agent.id)).data.videoReady,true);
+    assert.equal((await originalFetch(base+'/api/v1/sessions',{method:'POST'})).status,404,'developer API is off by default');
     const visitor=(await call('/api/public/'+agent.id+'/session','POST',{})).data.token;
     const primary=(await call('/api/public/'+a.workspace+'/session','POST',{})).data.token;
     assert.equal((await call('/api/public/'+agent.id+'/video','POST',{},visitor)).status,200);
